@@ -1,0 +1,17 @@
+{
+  "discipline": "earth_forging:frg",
+  "tier": 1,
+  "gate": "soft",
+  "requires": [],
+  "item_requires": [],
+  "unlocks": [{ "ability": "earth_forging:hearth_control" }],
+  "literature": ["notes"],
+  "teachers": [],
+  "research": {
+    "items": [{ "ingredient": "minecraft:coal", "count": 4 }],
+    "ticks": 600
+  },
+  "fail_codes": [],
+  "name_key": "lore.earth_forging.frg.hearth_thermodynamics",
+  "desc_key": "lore.earth_forging.frg.hearth_thermodynamics.desc"
+}

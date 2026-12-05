@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BB ",
+    "BS ",
+    " S "
+  ],
+  "key": {
+    "B": "earth_forging:alloy_billet",
+    "S": "minecraft:stick"
+  },
+  "result": { "id": "minecraft:iron_axe", "count": 1 }
+}

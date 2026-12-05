@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "top": "earth_forging:block/forge_hearth_top_unlit",
+    "front": "earth_forging:block/forge_hearth_front_unlit",
+    "side": "earth_forging:block/forge_hearth_side"
+  }
+}

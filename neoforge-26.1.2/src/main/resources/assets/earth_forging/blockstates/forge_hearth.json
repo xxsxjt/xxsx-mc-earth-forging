@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north,heat_level=0": { "model": "earth_forging:block/forge_hearth_unlit" },
+    "facing=east,heat_level=0":  { "model": "earth_forging:block/forge_hearth_unlit", "y": 90 },
+    "facing=south,heat_level=0": { "model": "earth_forging:block/forge_hearth_unlit", "y": 180 },
+    "facing=west,heat_level=0":  { "model": "earth_forging:block/forge_hearth_unlit", "y": 270 },
+    "facing=north,heat_level=1": { "model": "earth_forging:block/forge_hearth_lit" },
+    "facing=east,heat_level=1":  { "model": "earth_forging:block/forge_hearth_lit", "y": 90 },
+    "facing=south,heat_level=1": { "model": "earth_forging:block/forge_hearth_lit", "y": 180 },
+    "facing=west,heat_level=1":  { "model": "earth_forging:block/forge_hearth_lit", "y": 270 },
+    "facing=north,heat_level=2": { "model": "earth_forging:block/forge_hearth_lit" },
+    "facing=east,heat_level=2":  { "model": "earth_forging:block/forge_hearth_lit", "y": 90 },
+    "facing=south,heat_level=2": { "model": "earth_forging:block/forge_hearth_lit", "y": 180 },
+    "facing=west,heat_level=2":  { "model": "earth_forging:block/forge_hearth_lit", "y": 270 },
+    "facing=north,heat_level=3": { "model": "earth_forging:block/forge_hearth_lit" },
+    "facing=east,heat_level=3":  { "model": "earth_forging:block/forge_hearth_lit", "y": 90 },
+    "facing=south,heat_level=3": { "model": "earth_forging:block/forge_hearth_lit", "y": 180 },
+    "facing=west,heat_level=3":  { "model": "earth_forging:block/forge_hearth_lit", "y": 270 }
+  }
+}

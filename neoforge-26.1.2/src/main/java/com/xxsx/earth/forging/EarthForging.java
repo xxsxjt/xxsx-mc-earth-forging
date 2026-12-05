@@ -1,0 +1,104 @@
+package com.xxsx.earth.forging;
+
+import com.xxsx.earth.forging.client.EarthForgingClient;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.material.MapColor;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredItem;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+@Mod(EarthForging.MODID)
+public final class EarthForging {
+    public static final String MODID = "earth_forging";
+    public static final String VERSION = "0.1.0";
+    public static final Logger LOGGER = LoggerFactory.getLogger(MODID);
+
+    public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MODID);
+    public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MODID);
+    public static final DeferredRegister<CreativeModeTab> TABS =
+            DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
+
+    public static final DeferredBlock<ForgeHearthBlock> FORGE_HEARTH =
+            BLOCKS.registerBlock("forge_hearth", ForgeHearthBlock::new,
+                    props -> props.mapColor(MapColor.DEEPSLATE)
+                            .strength(3.5F, 6.0F)
+                            .requiresCorrectToolForDrops()
+                            .sound(SoundType.STONE)
+                            .lightLevel(st -> ForgingDisciplineMath.hearthLightEmission(st.getValue(ForgeHearthBlock.HEAT_LEVEL))));
+    public static final DeferredItem<BlockItem> FORGE_HEARTH_ITEM = ITEMS.registerSimpleBlockItem(FORGE_HEARTH);
+
+    public static final DeferredBlock<QuenchTroughBlock> QUENCH_TROUGH =
+            BLOCKS.registerBlock("quench_trough", QuenchTroughBlock::new,
+                    props -> props.mapColor(MapColor.STONE)
+                            .strength(3.0F, 6.0F)
+                            .requiresCorrectToolForDrops()
+                            .sound(SoundType.METAL)
+                            .lightLevel(st -> st.getValue(QuenchTroughBlock.MEDIUM) == QuenchTroughBlock.Medium.LAVA ? 14 : 0));
+    public static final DeferredItem<BlockItem> QUENCH_TROUGH_ITEM = ITEMS.registerSimpleBlockItem(QUENCH_TROUGH);
+
+    public static final DeferredItem<ForgingItems.ForgingHammerItem> FORGING_HAMMER =
+            ITEMS.registerItem("forging_hammer", ForgingItems.ForgingHammerItem::new,
+                    props -> props.stacksTo(1).durability(256));
+
+    public static final DeferredItem<ForgingItems.SmithingTongsItem> SMITHING_TONGS =
+            ITEMS.registerItem("smithing_tongs", ForgingItems.SmithingTongsItem::new,
+                    props -> props.stacksTo(1).durability(192));
+
+    public static final DeferredItem<ForgingItems.WhetstoneItem> WHETSTONE =
+            ITEMS.registerItem("whetstone", ForgingItems.WhetstoneItem::new,
+                    props -> props.stacksTo(1).durability(96));
+
+    public static final DeferredItem<ForgingItems.AlloyBilletItem> ALLOY_BILLET =
+            ITEMS.registerItem("alloy_billet", ForgingItems.AlloyBilletItem::new,
+                    props -> props.stacksTo(16));
+
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> CREATIVE_TAB = TABS.register(
+            "earth_forging",
+            () -> CreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup.earth_forging"))
+                    .icon(() -> new ItemStack(FORGING_HAMMER.get()))
+                    .displayItems((params, output) -> {
+                        output.accept(FORGE_HEARTH_ITEM.get());
+                        output.accept(QUENCH_TROUGH_ITEM.get());
+                        output.accept(FORGING_HAMMER.get());
+                        output.accept(SMITHING_TONGS.get());
+                        output.accept(WHETSTONE.get());
+                        output.accept(ALLOY_BILLET.get());
+                    })
+                    .build()
+    );
+
+    public EarthForging(IEventBus modEventBus) {
+        BLOCKS.register(modEventBus);
+        ITEMS.register(modEventBus);
+        TABS.register(modEventBus);
+
+        ForgingEnergyBridge.register();
+
+        NeoForge.EVENT_BUS.addListener(ForgingWorldRuntime::onRightClickBlock);
+        NeoForge.EVENT_BUS.addListener(ForgingWorldRuntime::onRightClickItem);
+
+        if (FMLEnvironment.getDist() == Dist.CLIENT) {
+            EarthForgingClient.register();
+        }
+        LOGGER.info("Earth: Forging v{} initialized (standalone metallurgy & smithing discipline)", VERSION);
+    }
+
+    public static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath(MODID, path);
+    }
+}

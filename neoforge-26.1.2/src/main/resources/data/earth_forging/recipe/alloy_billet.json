@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:iron_ingot",
+    "minecraft:iron_ingot",
+    "minecraft:charcoal"
+  ],
+  "result": { "id": "earth_forging:alloy_billet", "count": 2 }
+}

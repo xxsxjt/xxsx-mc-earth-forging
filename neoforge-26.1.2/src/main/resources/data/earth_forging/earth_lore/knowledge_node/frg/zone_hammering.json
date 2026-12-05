@@ -1,0 +1,17 @@
+{
+  "discipline": "earth_forging:frg",
+  "tier": 2,
+  "gate": "soft",
+  "requires": [{ "all": "earth_forging:frg/hearth_thermodynamics" }],
+  "item_requires": [],
+  "unlocks": [{ "ability": "earth_forging:zone_hammering" }],
+  "literature": ["notes"],
+  "teachers": [],
+  "research": {
+    "items": [{ "ingredient": "earth_forging:forging_hammer", "count": 1 }],
+    "ticks": 900
+  },
+  "fail_codes": [],
+  "name_key": "lore.earth_forging.frg.zone_hammering",
+  "desc_key": "lore.earth_forging.frg.zone_hammering.desc"
+}

@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "medium=empty":         { "model": "earth_forging:block/quench_trough_empty" },
+    "medium=water":         { "model": "earth_forging:block/quench_trough_water" },
+    "medium=brine":         { "model": "earth_forging:block/quench_trough_water" },
+    "medium=oil":           { "model": "earth_forging:block/quench_trough_oil" },
+    "medium=lava":          { "model": "earth_forging:block/quench_trough_lava" },
+    "medium=spirit_spring": { "model": "earth_forging:block/quench_trough_arcane" },
+    "medium=liquid_aether": { "model": "earth_forging:block/quench_trough_arcane" },
+    "medium=holy_water":    { "model": "earth_forging:block/quench_trough_arcane" },
+    "medium=resonant_flux": { "model": "earth_forging:block/quench_trough_arcane" }
+  }
+}

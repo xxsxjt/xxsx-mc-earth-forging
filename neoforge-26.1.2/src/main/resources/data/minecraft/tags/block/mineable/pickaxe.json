@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "earth_forging:forge_hearth",
+    "earth_forging:quench_trough"
+  ]
+}

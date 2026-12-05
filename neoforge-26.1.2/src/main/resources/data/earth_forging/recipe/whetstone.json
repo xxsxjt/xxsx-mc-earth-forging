@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "QQQ",
+    "SSS"
+  ],
+  "key": {
+    "Q": "minecraft:quartz",
+    "S": "minecraft:smooth_stone"
+  },
+  "result": { "id": "earth_forging:whetstone", "count": 1 }
+}

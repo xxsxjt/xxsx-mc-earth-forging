@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "I I",
+    " I ",
+    "I I"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot"
+  },
+  "result": { "id": "earth_forging:smithing_tongs", "count": 1 }
+}

@@ -1,0 +1,20 @@
+{
+  "discipline": "earth_forging:frg",
+  "tier": 4,
+  "gate": "soft",
+  "requires": [
+    { "all": "earth_forging:frg/alloy_folding" },
+    { "all": "earth_forging:frg/tempering_polishing" }
+  ],
+  "item_requires": [],
+  "unlocks": [{ "ability": "earth_forging:cross_domain_bladesmithing" }],
+  "literature": ["notes"],
+  "teachers": [],
+  "research": {
+    "items": [{ "ingredient": "minecraft:amethyst_shard", "count": 4 }],
+    "ticks": 1800
+  },
+  "fail_codes": [],
+  "name_key": "lore.earth_forging.frg.cross_domain_bladesmithing",
+  "desc_key": "lore.earth_forging.frg.cross_domain_bladesmithing.desc"
+}
