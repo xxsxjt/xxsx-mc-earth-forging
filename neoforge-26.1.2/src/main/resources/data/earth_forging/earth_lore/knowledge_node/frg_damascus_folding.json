@@ -1,0 +1,11 @@
+{
+  "id": "earth_forging:frg_damascus_folding",
+  "discipline": "earth_forging:frg",
+  "title": "Damascus Pattern-Welding & Flux",
+  "prerequisites": [
+    "earth_forging:frg_bellows_blast"
+  ],
+  "tier": 2,
+  "x": 240,
+  "y": 180
+}

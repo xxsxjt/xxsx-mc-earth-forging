@@ -2,6 +2,9 @@
   "replace": false,
   "values": [
     "earth_forging:forge_hearth",
-    "earth_forging:quench_trough"
+    "earth_forging:quench_trough",
+    "earth_forging:bellows_block",
+    "earth_forging:smithing_anvil_station",
+    "earth_forging:grindstone_wheel"
   ]
 }

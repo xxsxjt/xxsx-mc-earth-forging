@@ -1,6 +1,7 @@
 package com.xxsx.earth.forging;
 
 import com.xxsx.earth.forging.client.EarthForgingClient;
+
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -24,7 +25,7 @@ import org.slf4j.LoggerFactory;
 @Mod(EarthForging.MODID)
 public final class EarthForging {
     public static final String MODID = "earth_forging";
-    public static final String VERSION = "0.1.0";
+    public static final String VERSION = "0.2.0";
     public static final Logger LOGGER = LoggerFactory.getLogger(MODID);
 
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MODID);
@@ -50,20 +51,44 @@ public final class EarthForging {
                             .lightLevel(st -> st.getValue(QuenchTroughBlock.MEDIUM) == QuenchTroughBlock.Medium.LAVA ? 14 : 0));
     public static final DeferredItem<BlockItem> QUENCH_TROUGH_ITEM = ITEMS.registerSimpleBlockItem(QUENCH_TROUGH);
 
+    public static final DeferredBlock<WorkshopBlocks.BellowsBlock> BELLOWS_BLOCK =
+            BLOCKS.registerBlock("bellows_block", WorkshopBlocks.BellowsBlock::new,
+                    props -> props.mapColor(MapColor.WOOD).strength(2.5F, 5.0F).sound(SoundType.WOOD).requiresCorrectToolForDrops());
+    public static final DeferredItem<BlockItem> BELLOWS_BLOCK_ITEM = ITEMS.registerSimpleBlockItem(BELLOWS_BLOCK);
+
+    public static final DeferredBlock<WorkshopBlocks.SmithingAnvilStationBlock> SMITHING_ANVIL_STATION =
+            BLOCKS.registerBlock("smithing_anvil_station", WorkshopBlocks.SmithingAnvilStationBlock::new,
+                    props -> props.mapColor(MapColor.METAL).strength(5.0F, 12.0F).sound(SoundType.ANVIL).requiresCorrectToolForDrops());
+    public static final DeferredItem<BlockItem> SMITHING_ANVIL_STATION_ITEM = ITEMS.registerSimpleBlockItem(SMITHING_ANVIL_STATION);
+
+    public static final DeferredBlock<WorkshopBlocks.GrindstoneWheelBlock> GRINDSTONE_WHEEL =
+            BLOCKS.registerBlock("grindstone_wheel", WorkshopBlocks.GrindstoneWheelBlock::new,
+                    props -> props.mapColor(MapColor.STONE).strength(3.2F, 6.0F).sound(SoundType.STONE).requiresCorrectToolForDrops());
+    public static final DeferredItem<BlockItem> GRINDSTONE_WHEEL_ITEM = ITEMS.registerSimpleBlockItem(GRINDSTONE_WHEEL);
+
     public static final DeferredItem<ForgingItems.ForgingHammerItem> FORGING_HAMMER =
             ITEMS.registerItem("forging_hammer", ForgingItems.ForgingHammerItem::new,
                     props -> props.stacksTo(1).durability(256));
-
     public static final DeferredItem<ForgingItems.SmithingTongsItem> SMITHING_TONGS =
             ITEMS.registerItem("smithing_tongs", ForgingItems.SmithingTongsItem::new,
                     props -> props.stacksTo(1).durability(192));
-
     public static final DeferredItem<ForgingItems.WhetstoneItem> WHETSTONE =
             ITEMS.registerItem("whetstone", ForgingItems.WhetstoneItem::new,
                     props -> props.stacksTo(1).durability(96));
-
     public static final DeferredItem<ForgingItems.AlloyBilletItem> ALLOY_BILLET =
             ITEMS.registerItem("alloy_billet", ForgingItems.AlloyBilletItem::new,
+                    props -> props.stacksTo(16));
+    public static final DeferredItem<ForgingItems.CruciblePotItem> CRUCIBLE_POT =
+            ITEMS.registerItem("crucible_pot", ForgingItems.CruciblePotItem::new,
+                    props -> props.stacksTo(16));
+    public static final DeferredItem<ForgingItems.DamascusBilletItem> DAMASCUS_BILLET =
+            ITEMS.registerItem("damascus_billet", ForgingItems.DamascusBilletItem::new,
+                    props -> props.stacksTo(16));
+    public static final DeferredItem<ForgingItems.FluxPowderItem> FLUX_POWDER =
+            ITEMS.registerItem("flux_powder", ForgingItems.FluxPowderItem::new,
+                    props -> props.stacksTo(64));
+    public static final DeferredItem<ForgingItems.MasterworkPommelItem> MASTERWORK_POMMEL =
+            ITEMS.registerItem("masterwork_pommel", ForgingItems.MasterworkPommelItem::new,
                     props -> props.stacksTo(16));
 
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> CREATIVE_TAB = TABS.register(
@@ -74,10 +99,17 @@ public final class EarthForging {
                     .displayItems((params, output) -> {
                         output.accept(FORGE_HEARTH_ITEM.get());
                         output.accept(QUENCH_TROUGH_ITEM.get());
+                        output.accept(BELLOWS_BLOCK_ITEM.get());
+                        output.accept(SMITHING_ANVIL_STATION_ITEM.get());
+                        output.accept(GRINDSTONE_WHEEL_ITEM.get());
                         output.accept(FORGING_HAMMER.get());
                         output.accept(SMITHING_TONGS.get());
                         output.accept(WHETSTONE.get());
                         output.accept(ALLOY_BILLET.get());
+                        output.accept(DAMASCUS_BILLET.get());
+                        output.accept(CRUCIBLE_POT.get());
+                        output.accept(FLUX_POWDER.get());
+                        output.accept(MASTERWORK_POMMEL.get());
                     })
                     .build()
     );
@@ -86,16 +118,14 @@ public final class EarthForging {
         BLOCKS.register(modEventBus);
         ITEMS.register(modEventBus);
         TABS.register(modEventBus);
-
         ForgingEnergyBridge.register();
-
         NeoForge.EVENT_BUS.addListener(ForgingWorldRuntime::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(ForgingWorldRuntime::onRightClickItem);
-
         if (FMLEnvironment.getDist() == Dist.CLIENT) {
             EarthForgingClient.register();
         }
-        LOGGER.info("Earth: Forging v{} initialized (standalone metallurgy & smithing discipline)", VERSION);
+        LOGGER.info("Earth: Forging v{} initialized (5 workshop blocks, 8 forging items, {} curated alloys)",
+                VERSION, ForgingAlloyCatalog.all().size());
     }
 
     public static Identifier id(String path) {

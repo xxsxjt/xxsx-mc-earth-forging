@@ -1,0 +1,12 @@
+{
+  "id": "earth_forging:frg_masterwork_alloys",
+  "discipline": "earth_forging:frg",
+  "title": "Masterwork Counterweight & Cross-Mod Alloys",
+  "prerequisites": [
+    "earth_forging:frg_damascus_folding",
+    "earth_forging:frg_grindstone_honing"
+  ],
+  "tier": 4,
+  "x": 480,
+  "y": 0
+}

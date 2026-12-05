@@ -1,6 +1,8 @@
 package com.xxsx.earth.forging;
 
 import com.xxsx.earth.core.api.v1.EarthCoreApi;
+import com.xxsx.earth.core.engineering.BoilerHeatSourceSpec;
+import com.xxsx.earth.core.sociology.CivicGuildSpec;
 import com.xxsx.earth.core.compat.ThirdPartyCompatSpec;
 import com.xxsx.earth.core.energy.ContextualEnergyInteraction;
 import com.xxsx.earth.core.energy.EnergyRegistry;
@@ -84,6 +86,33 @@ public final class ForgingEnergyBridge {
                 "metallurgy",
                 "compat.earth_forging.create_press",
                 Set.of("mechanical_press_planishing", "blaze_burner_hearth_heat")
+        ));
+
+        // Stage 7 v0.2.0: Damascus billet profile + Engineering boiler heat source + Sociology Blacksmiths Guild
+        EarthCoreApi.itemSubstances().register(new ItemSubstanceRegistry.ItemSubstanceProfile(
+                "earth_forging:damascus_billet",
+                new MatterMixture(
+                        SubstancePhase.SOLID,
+                        Map.of("earth_core:iron", 968_000L, "earth_core:carbon", 16_000L, "earth_core:manganese", 16_000L),
+                        293
+                ),
+                null, 0, true, 180, true
+        ));
+        EarthCoreApi.engineering().registerHeatSource(new BoilerHeatSourceSpec(
+                "earth_forging:forge_hearth",
+                "earth_forging",
+                1850.0,
+                1450.0,
+                false,
+                "Forced-air blacksmith forge hearth suitable for driving high-pressure steam boilers"
+        ));
+        EarthCoreApi.sociology().registerGuild(new CivicGuildSpec(
+                "earth_forging:blacksmiths_guild",
+                "earth_forging",
+                "Master Smiths & Metallurgists Guild",
+                "FRG",
+                1.30,
+                "Civic guild commissioning Damascus weapons, alloy billets, and masterwork tools"
         ));
     }
 }

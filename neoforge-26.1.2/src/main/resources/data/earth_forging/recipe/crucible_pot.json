@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "C C",
+    "C C",
+    "BBB"
+  ],
+  "key": {
+    "C": "minecraft:clay_ball",
+    "B": "minecraft:brick"
+  },
+  "result": {
+    "id": "earth_forging:crucible_pot",
+    "count": 2
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    " A ",
+    "BBB"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "A": "minecraft:anvil",
+    "B": "minecraft:deepslate_bricks"
+  },
+  "result": {
+    "id": "earth_forging:smithing_anvil_station",
+    "count": 1
+  }
+}

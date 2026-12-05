@@ -1,0 +1,11 @@
+{
+  "id": "earth_forging:frg_bellows_blast",
+  "discipline": "earth_forging:frg",
+  "title": "Forced-Air Bellows Blast",
+  "prerequisites": [
+    "earth_forging:frg_root"
+  ],
+  "tier": 1,
+  "x": 120,
+  "y": 180
+}

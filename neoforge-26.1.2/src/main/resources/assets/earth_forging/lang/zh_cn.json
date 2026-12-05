@@ -39,5 +39,19 @@
   "lore.earth_forging.frg.tempering_polishing": "低温回火与砥石研磨",
   "lore.earth_forging.frg.tempering_polishing.desc": "经温火回火释放淬火脆性，并以磨刀石精磨消除残余应力。",
   "lore.earth_forging.frg.cross_domain_bladesmithing": "跨学科秘锻绝兵",
-  "lore.earth_forging.frg.cross_domain_bladesmithing.desc": "以灵泉、液态以太、圣水或谐振流体淬火，铸就跨学科传世神兵。"
+  "lore.earth_forging.frg.cross_domain_bladesmithing.desc": "以灵泉、液态以太、圣水或谐振流体淬火，铸就跨学科传世神兵。",
+  "block.earth_forging.bellows_block": "鼓风锻造风箱",
+  "block.earth_forging.smithing_anvil_station": "重型锻造砧台",
+  "block.earth_forging.grindstone_wheel": "水冷磨刃轮",
+  "item.earth_forging.crucible_pot": "耐火熔炼坩埚",
+  "item.earth_forging.damascus_billet": "大马士革叠锻坯",
+  "item.earth_forging.flux_powder": "硼砂助熔剂",
+  "item.earth_forging.masterwork_pommel": "大师配重剑首",
+  "message.earth_forging.bellows_boosted": "鼓风增压！%s 座锻造炉升温至 %s°C！",
+  "message.earth_forging.bellows_no_hearth": "请将鼓风风箱紧邻锻造炉放置再泵风！",
+  "message.earth_forging.anvil_damascus_forged": "叠锻除渣成功！获得大马士革叠锻坯！",
+  "message.earth_forging.anvil_pommel_balanced": "装配大师配重剑首——兵器已平衡修复并大幅消除内应力！",
+  "message.earth_forging.anvil_station_hint": "重型锻造砧：手持合金坯+副手助熔剂叠锻大马士革坯，或手持兵器+副手配重剑首平衡精修。",
+  "message.earth_forging.grindstone_honed": "水冷磨刃完成——刃口更锋利且微裂纹内应力大幅下降！",
+  "message.earth_forging.grindstone_hint": "手持兵器或工具右键水冷磨刃轮进行开刃精磨。"
 }

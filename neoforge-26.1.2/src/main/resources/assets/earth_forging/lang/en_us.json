@@ -39,5 +39,19 @@
   "lore.earth_forging.frg.tempering_polishing": "Tempering & Whetstone Polishing",
   "lore.earth_forging.frg.tempering_polishing.desc": "Reheat quenched steel gently to relieve brittleness and finish the bevel on a fine whetstone.",
   "lore.earth_forging.frg.cross_domain_bladesmithing": "Cross-Domain Bladesmithing",
-  "lore.earth_forging.frg.cross_domain_bladesmithing.desc": "Quench forged billets in Spirit Springs, Liquid Aether, Holy Water, or Resonant Flux for transcendent grades."
+  "lore.earth_forging.frg.cross_domain_bladesmithing.desc": "Quench forged billets in Spirit Springs, Liquid Aether, Holy Water, or Resonant Flux for transcendent grades.",
+  "block.earth_forging.bellows_block": "Forced-Air Forge Bellows",
+  "block.earth_forging.smithing_anvil_station": "Master Smithing Anvil Station",
+  "block.earth_forging.grindstone_wheel": "Water-Cooled Grindstone Wheel",
+  "item.earth_forging.crucible_pot": "Refractory Melting Crucible",
+  "item.earth_forging.damascus_billet": "Damascus Pattern-Welded Billet",
+  "item.earth_forging.flux_powder": "Borax Forging Flux Powder",
+  "item.earth_forging.masterwork_pommel": "Masterwork Counterweight Pommel",
+  "message.earth_forging.bellows_boosted": "Forced-air blast stoked %s Forge Hearth(s) to %s°C!",
+  "message.earth_forging.bellows_no_hearth": "Place Bellows directly adjacent to a Forge Hearth to pump air!",
+  "message.earth_forging.anvil_damascus_forged": "Pattern-welded Alloy Billet + Flux into a Damascus Billet!",
+  "message.earth_forging.anvil_pommel_balanced": "Fitted Masterwork Pommel — weapon balanced, repaired & stress relieved!",
+  "message.earth_forging.anvil_station_hint": "Smithing Anvil: fold Alloy Billet + offhand Flux, or balance a weapon with offhand Masterwork Pommel.",
+  "message.earth_forging.grindstone_honed": "Water-cooled Grindstone honed blade edge & relieved micro-stress!",
+  "message.earth_forging.grindstone_hint": "Right-click with a forged weapon or tool to hone its edge."
 }

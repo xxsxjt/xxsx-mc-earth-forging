@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:sand",
+    "minecraft:bone_meal",
+    "minecraft:charcoal"
+  ],
+  "result": {
+    "id": "earth_forging:flux_powder",
+    "count": 4
+  }
+}

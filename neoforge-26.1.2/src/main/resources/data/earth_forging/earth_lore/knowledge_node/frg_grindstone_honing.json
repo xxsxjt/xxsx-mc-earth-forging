@@ -1,0 +1,11 @@
+{
+  "id": "earth_forging:frg_grindstone_honing",
+  "discipline": "earth_forging:frg",
+  "title": "Water-Cooled Edge Honing",
+  "prerequisites": [
+    "earth_forging:frg_damascus_folding"
+  ],
+  "tier": 3,
+  "x": 360,
+  "y": 90
+}
