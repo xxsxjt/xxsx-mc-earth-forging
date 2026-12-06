@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "earth_forging:item/damascus_war_pick"
+  }
+}

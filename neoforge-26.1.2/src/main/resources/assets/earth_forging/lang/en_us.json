@@ -53,5 +53,7 @@
   "message.earth_forging.anvil_pommel_balanced": "Fitted Masterwork Pommel — weapon balanced, repaired & stress relieved!",
   "message.earth_forging.anvil_station_hint": "Smithing Anvil: fold Alloy Billet + offhand Flux, or balance a weapon with offhand Masterwork Pommel.",
   "message.earth_forging.grindstone_honed": "Water-cooled Grindstone honed blade edge & relieved micro-stress!",
-  "message.earth_forging.grindstone_hint": "Right-click with a forged weapon or tool to hone its edge."
+  "message.earth_forging.grindstone_hint": "Right-click with a forged weapon or tool to hone its edge.",
+  "item.earth_forging.damascus_longsword": "Damascus Longsword",
+  "item.earth_forging.damascus_war_pick": "Damascus War Pick"
 }

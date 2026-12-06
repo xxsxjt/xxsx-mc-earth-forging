@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "DDD",
+    " S ",
+    " P "
+  ],
+  "key": {
+    "D": "earth_forging:damascus_billet",
+    "S": "minecraft:stick",
+    "P": "earth_forging:masterwork_pommel"
+  },
+  "result": {
+    "id": "earth_forging:damascus_war_pick",
+    "count": 1
+  }
+}

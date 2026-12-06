@@ -53,5 +53,7 @@
   "message.earth_forging.anvil_pommel_balanced": "装配大师配重剑首——兵器已平衡修复并大幅消除内应力！",
   "message.earth_forging.anvil_station_hint": "重型锻造砧：手持合金坯+副手助熔剂叠锻大马士革坯，或手持兵器+副手配重剑首平衡精修。",
   "message.earth_forging.grindstone_honed": "水冷磨刃完成——刃口更锋利且微裂纹内应力大幅下降！",
-  "message.earth_forging.grindstone_hint": "手持兵器或工具右键水冷磨刃轮进行开刃精磨。"
+  "message.earth_forging.grindstone_hint": "手持兵器或工具右键水冷磨刃轮进行开刃精磨。",
+  "item.earth_forging.damascus_longsword": "大马士革长剑",
+  "item.earth_forging.damascus_war_pick": "大马士革战镐"
 }
