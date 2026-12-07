@@ -36,6 +36,11 @@ public final class ForgingBlockEntities {
 
         public int fuelTicks() { return fuelTicks; }
 
+        public void consumeFuelTicks(int ticks) {
+            this.fuelTicks = Math.max(0, this.fuelTicks - Math.max(0, ticks));
+            setChanged();
+        }
+
         public void addFuelTicks(int ticks) {
             this.fuelTicks = Math.min(24000, this.fuelTicks + Math.max(0, ticks));
             setChanged();

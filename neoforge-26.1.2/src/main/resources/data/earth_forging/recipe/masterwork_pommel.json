@@ -1,14 +1,14 @@
 {
   "type": "minecraft:crafting_shaped",
   "pattern": [
-    "GGG",
-    " L ",
-    " R "
+    " I ",
+    "ILI",
+    " P "
   ],
   "key": {
-    "G": "minecraft:gold_ingot",
+    "I": "minecraft:iron_ingot",
     "L": "minecraft:leather",
-    "R": "minecraft:redstone"
+    "P": "#minecraft:planks"
   },
   "result": {
     "id": "earth_forging:masterwork_pommel",

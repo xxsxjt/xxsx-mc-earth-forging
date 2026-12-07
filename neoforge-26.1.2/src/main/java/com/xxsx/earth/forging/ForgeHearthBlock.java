@@ -90,6 +90,44 @@ public final class ForgeHearthBlock extends HorizontalDirectionalBlock implement
         int current = state.getValue(HEAT_LEVEL);
         int target = -1;
         boolean consumeOne = false;
+        // Hardcore Stage 9: Crucible smelting on lit hearth (HEAT_LEVEL >= 2)
+        if (stack.is(EarthForging.CRUCIBLE_POT.get())) {
+            ItemStack offhand = player.getOffhandItem();
+            if (current < 2) {
+                if (player instanceof ServerPlayer sp) {
+                    sp.sendSystemMessage(Component.translatable("msg.earth_forging.hearth.crucible_need_heat")
+                            .withStyle(ChatFormatting.GOLD), true);
+                }
+                return InteractionResult.SUCCESS;
+            }
+            if (offhand.is(Items.IRON_INGOT) || offhand.is(Items.RAW_IRON)) {
+                if (level instanceof ServerLevel serverLevel) {
+                    if (!player.getAbilities().instabuild) {
+                        offhand.shrink(1);
+                    }
+                    ItemStack billet = new ItemStack(EarthForging.ALLOY_BILLET.get(), 1);
+                    billet.set(com.xxsx.earth.core.component.EarthCoreComponents.FORGING_STATE.get(),
+                            new com.xxsx.earth.core.forging.ForgingState(
+                                    java.util.Map.of("fe", 988, "c", 12),
+                                    ForgingDisciplineMath.hearthTemperatureK(current),
+                                    0, 0, 0, false, "none", 0, false, 0, 0, 0));
+                    if (!player.getInventory().add(billet)) {
+                        player.drop(billet, false);
+                    }
+                    if (level.getBlockEntity(pos) instanceof ForgingBlockEntities.ForgeHearthBlockEntity hbe) {
+                        hbe.consumeFuelTicks(200);
+                    }
+                    serverLevel.playSound(null, pos, SoundEvents.LAVA_POP, SoundSource.BLOCKS, 0.85F, 0.9F);
+                    serverLevel.sendParticles(ParticleTypes.LAVA, pos.getX() + 0.5D, pos.getY() + 1.05D, pos.getZ() + 0.5D,
+                            10, 0.2D, 0.15D, 0.2D, 0.03D);
+                    if (player instanceof ServerPlayer sp) {
+                        sp.sendSystemMessage(Component.translatable("msg.earth_forging.hearth.crucible_cast")
+                                .withStyle(ChatFormatting.GOLD), true);
+                    }
+                }
+                return InteractionResult.SUCCESS;
+            }
+        }
         if (stack.is(Items.COAL) || stack.is(Items.CHARCOAL) || stack.is(Items.FLINT_AND_STEEL)) {
             target = Math.max(1, current);
             consumeOne = !stack.is(Items.FLINT_AND_STEEL);
@@ -111,6 +149,10 @@ public final class ForgeHearthBlock extends HorizontalDirectionalBlock implement
                 int nextLevel = (target == current && current == 1 && (stack.is(Items.COAL) || stack.is(Items.CHARCOAL)))
                         ? 2 : target;
                 serverLevel.setBlock(pos, state.setValue(HEAT_LEVEL, nextLevel), Block.UPDATE_ALL);
+                if (level.getBlockEntity(pos) instanceof ForgingBlockEntities.ForgeHearthBlockEntity hbe) {
+                    int addTicks = stack.is(Items.BLAZE_ROD) ? 3600 : (stack.is(Items.COAL) || stack.is(Items.CHARCOAL) ? 1800 : 1200);
+                    hbe.addFuelTicks(addTicks);
+                }
                 if (consumeOne && !player.getAbilities().instabuild) {
                     stack.shrink(1);
                 }
