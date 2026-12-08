@@ -16,6 +16,15 @@ public final class ForgingDisciplineMath {
     public static final int HEARTH_TEMP_BELLOWS_K = 1480;
     public static final int HEARTH_TEMP_BLAZE_K = 1720;
 
+    public static final int BARE_HAND_BURN_TEMP_K = 700;
+    public static final int CRUCIBLE_SMELT_TICKS = 80;
+    public static final int QUENCH_IMMERSION_TICKS = 20;
+    public static final int GRINDSTONE_PASSES_REQUIRED = 3;
+    public static final int ANVIL_FOLD_HITS_REQUIRED = 4;
+    public static final int ANVIL_BLADE_HITS_REQUIRED = 6;
+    public static final int ANVIL_POMMEL_HITS_REQUIRED = 2;
+    public static final int ANVIL_TEMP_LOSS_PER_HIT_K = 25;
+
     private ForgingDisciplineMath() {}
 
     public static int hearthTemperatureK(int heatLevel) {
@@ -50,6 +59,75 @@ public final class ForgingDisciplineMath {
     }
 
     /**
+     * Determines whether an item can be placed onto a Forge Hearth or heated against a heat source.
+     * Explicitly includes non-damageable forging billets (alloy_billet, damascus_billet) to prevent
+     * cold-billet softlocks on hot-forging gates.
+     */
+    public static boolean isHearthHeatable(
+            String itemId,
+            boolean hasForgingState,
+            boolean isForgeableBlank,
+            boolean isDamageable
+    ) {
+        if (itemId != null) {
+            String norm = itemId.trim().toLowerCase(Locale.ROOT);
+            if (norm.equals("earth_forging:alloy_billet")
+                    || norm.equals("earth_forging:damascus_billet")
+                    || norm.equals("earth_forging:damascus_longsword")
+                    || norm.equals("earth_forging:damascus_war_pick")) {
+                return true;
+            }
+        }
+        return hasForgingState || isForgeableBlank;
+    }
+
+    public static boolean shouldBurnBareHand(int temperatureK) {
+        return temperatureK >= BARE_HAND_BURN_TEMP_K;
+    }
+
+    public static String thermalTierKey(int temperatureK) {
+        if (temperatureK >= 1350) return "white_hot";
+        if (temperatureK >= WorkshopBlocks.HOT_FORGE_MIN_TEMP_K) return "forging_hot";
+        if (temperatureK >= 850) return "red_hot";
+        if (temperatureK >= 500) return "warm";
+        return "cold";
+    }
+
+    public static int computeAnvilRequiredHits(boolean isFolding, boolean isBladeForging, boolean isPommelRiveting) {
+        if (isPommelRiveting) return ANVIL_POMMEL_HITS_REQUIRED;
+        if (isBladeForging) return ANVIL_BLADE_HITS_REQUIRED;
+        if (isFolding) return ANVIL_FOLD_HITS_REQUIRED;
+        return 1;
+    }
+
+    /**
+     * Computes real combat damage scaling for forged Damascus weapons based on ForgingState:
+     * - Unforged stock (null state): 0.85x
+     * - Unquenched soft steel: 0.75x penalty
+     * - Quenched steel: 1.00x base + folding bonus (up to +0.20x) + honing/edge bonus (up to +0.15x)
+     *   minus high residual stress penalty (up to -0.25x), clamped to [0.70x, 1.35x].
+     */
+    public static float computeDamascusDamageMultiplier(ForgingState state) {
+        if (state == null) {
+            return 0.85F;
+        }
+        if (!state.quenched()) {
+            return 0.75F;
+        }
+        float mult = 1.00F;
+        mult += Math.min(0.20F, Math.max(0, state.foldingCount()) * 0.025F);
+        if (state.tempered()) {
+            mult += 0.08F;
+        }
+        mult += Math.min(0.07F, Math.max(0, state.edgeStrikes()) * 0.01F);
+        int stress = Math.max(0, state.structuralStress());
+        if (stress > 50) {
+            mult -= Math.min(0.25F, (stress - 50) * 0.004F);
+        }
+        return Math.max(0.70F, Math.min(1.35F, mult));
+    }
+
+    /**
      * Applies workshop tool precision damping (Forging Hammer and/or Smithing Tongs) to
      * an anvil strike outcome from {@link ForgingCraftEngine#strike(ForgingState, ForgingCraftEngine.StrikeZone)}.
      */
@@ -78,14 +156,15 @@ public final class ForgingDisciplineMath {
                 ? Math.max(6, (int) Math.round(rawDelta * stressFactor))
                 : (int) Math.round(rawDelta * stressFactor);
         int relievedStress = Math.max(0, Math.min(100, before.structuralStress() + dampedDelta));
-        // Forging hammer on hot clean strikes actively anneals 2 points of legacy micro-stress
+
         if (hasForgingHammer && !rawOutcome.coldWorked() && !rawOutcome.crackedUntempered() && before.temperatureK() >= 900) {
             relievedStress = Math.max(0, relievedStress - 2);
         }
-        // Smithing tongs slow conductive heat loss on the anvil face
+
         int preservedTemp = hasSmithingTongs
                 ? Math.min(before.temperatureK(), raw.temperatureK() + 8)
                 : raw.temperatureK();
+
         return new ForgingState(
                 raw.alloyPermille(),
                 preservedTemp,
@@ -102,10 +181,6 @@ public final class ForgingDisciplineMath {
         );
     }
 
-    /**
-     * Honing a cool, quenched/tempered workpiece on a Whetstone removes residual surface stress
-     * and sharpens the edge geometry safely without risking thermal shock.
-     */
     public record HoneOutcome(boolean accepted, String reasonKey, int stressRemoved, ForgingState nextState) {}
 
     public static HoneOutcome honeWithWhetstone(ForgingState state) {
@@ -142,10 +217,6 @@ public final class ForgingDisciplineMath {
         return new HoneOutcome(true, "msg.earth_forging.whetstone.honed", actualRemoved, next);
     }
 
-    /**
-     * Maps a QuenchTrough medium ID into a standardized {@link SolutionComposition} compatible with
-     * {@link ForgingCraftEngine#quench(ForgingState, SolutionComposition, boolean)}.
-     */
     public static SolutionComposition solutionForTroughMedium(String mediumId) {
         if (mediumId == null) {
             return SolutionComposition.PURE_WATER_BUCKET;
@@ -162,10 +233,6 @@ public final class ForgingDisciplineMath {
         };
     }
 
-    /**
-     * Infers the best workshop quench trough medium from an incoming liquid container's
-     * {@link SolutionComposition}.
-     */
     public static String inferTroughMedium(SolutionComposition comp) {
         if (comp == null) {
             return "water";

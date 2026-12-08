@@ -2,7 +2,9 @@ package com.xxsx.earth.forging;
 
 import com.mojang.serialization.MapCodec;
 import com.xxsx.earth.core.api.v1.EarthCoreApi;
+import com.xxsx.earth.core.component.EarthCoreComponents;
 import com.xxsx.earth.core.component.SolutionComposition;
+import com.xxsx.earth.core.forging.ForgingState;
 import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.ChatFormatting;
@@ -17,27 +19,34 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.Container;
+import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
 
 /**
- * Workshop Quench Trough supporting vanilla water/brine/oil/lava plus cross-discipline
- * Spirit Spring, Liquid Aether, Holy Water, and Resonant Flux media.
+ * Physical Quench Trough workstation (Earth: Forging v0.5.0):
+ * - Holds selectable quenching media (Water, Brine, Oil, Lava, Spirit Spring, Liquid Aether, Holy Water, Resonant Flux)
+ * - Physically immerses hot forged blades/billets visibly inside the trough for 20 ticks of sizzling martensite quench
  */
-public final class QuenchTroughBlock extends HorizontalDirectionalBlock {
+public final class QuenchTroughBlock extends HorizontalDirectionalBlock implements EntityBlock {
     public static final MapCodec<QuenchTroughBlock> CODEC = simpleCodec(QuenchTroughBlock::new);
-    public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
     public static final EnumProperty<Medium> MEDIUM = EnumProperty.create("medium", Medium.class);
 
     public enum Medium implements StringRepresentable {
@@ -92,6 +101,29 @@ public final class QuenchTroughBlock extends HorizontalDirectionalBlock {
     }
 
     @Override
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new ForgingBlockEntities.QuenchTroughBlockEntity(pos, state);
+    }
+
+    @Override
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+        if (level.isClientSide()) return null;
+        return type == ForgingBlockEntities.QUENCH_TROUGH_BE.get()
+                ? (lvl, p, st, be) -> ForgingBlockEntities.QuenchTroughBlockEntity.serverTick(
+                        lvl, p, st, (ForgingBlockEntities.QuenchTroughBlockEntity) be)
+                : null;
+    }
+
+    @Override
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+        if (level.getBlockEntity(pos) instanceof ForgingBlockEntities.QuenchTroughBlockEntity qbe) {
+            Containers.dropContents(level, pos, (Container) qbe);
+            level.updateNeighbourForOutputSignal(pos, this);
+        }
+        super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
+    }
+
+    @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return this.defaultBlockState()
                 .setValue(FACING, context.getHorizontalDirection().getOpposite())
@@ -109,9 +141,34 @@ public final class QuenchTroughBlock extends HorizontalDirectionalBlock {
             BlockHitResult hit
     ) {
         Medium current = state.getValue(MEDIUM);
+        ForgingBlockEntities.QuenchTroughBlockEntity qbe =
+                level.getBlockEntity(pos) instanceof ForgingBlockEntities.QuenchTroughBlockEntity be ? be : null;
 
-        // Empty trough with an empty bucket
-        if (stack.is(Items.BUCKET) && current != Medium.EMPTY) {
+        // 1. Safe tongs extraction of immersed item
+        if (qbe != null && !qbe.getDisplayWorkpiece().isEmpty() && stack.is(EarthForging.SMITHING_TONGS.get())) {
+            if (level instanceof ServerLevel serverLevel) {
+                retrieveImmersed(serverLevel, pos, qbe, player, true, hand, stack);
+            }
+            return InteractionResult.SUCCESS;
+        }
+
+        // 2. Dip a hot workpiece into the filled trough for timed physical immersion quench
+        ForgingState existing = stack.get(EarthCoreComponents.FORGING_STATE.get());
+        if (qbe != null && qbe.getDisplayWorkpiece().isEmpty() && current != Medium.EMPTY
+                && existing != null && existing.isHotForQuench()) {
+            if (level instanceof ServerLevel serverLevel) {
+                qbe.startImmersion(stack.copyWithCount(1));
+                if (!player.getAbilities().instabuild) {
+                    stack.shrink(1);
+                }
+                serverLevel.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.95F, 0.85F);
+                serverLevel.sendParticles(ParticleTypes.CLOUD, pos.getX() + 0.5, pos.getY() + 0.95, pos.getZ() + 0.5, 10, 0.22, 0.14, 0.22, 0.03);
+            }
+            return InteractionResult.SUCCESS;
+        }
+
+        // 3. Empty trough with an empty bucket (only when no item is immersed)
+        if (stack.is(Items.BUCKET) && current != Medium.EMPTY && (qbe == null || qbe.getDisplayWorkpiece().isEmpty())) {
             if (level instanceof ServerLevel serverLevel) {
                 serverLevel.setBlock(pos, state.setValue(MEDIUM, Medium.EMPTY), Block.UPDATE_ALL);
                 serverLevel.playSound(null, pos,
@@ -131,7 +188,7 @@ public final class QuenchTroughBlock extends HorizontalDirectionalBlock {
             return InteractionResult.SUCCESS;
         }
 
-        // Fill directly from Water/Lava bucket or any container carrying EarthCore SolutionComposition
+        // 4. Fill directly from Water/Lava bucket or any EarthCore SolutionComposition container
         Optional<SolutionComposition> compOpt = EarthCoreApi.fluids().readComposition(stack);
         if (stack.is(Items.WATER_BUCKET) || stack.is(Items.LAVA_BUCKET) || compOpt.isPresent()) {
             Medium target = stack.is(Items.LAVA_BUCKET)
@@ -159,7 +216,7 @@ public final class QuenchTroughBlock extends HorizontalDirectionalBlock {
             return InteractionResult.SUCCESS;
         }
 
-        // Catalyze a water-filled trough with domain catalysts (vanilla + cross-mod IDs, zero hard deps)
+        // 5. Catalyze a water-filled trough with domain catalysts
         if (current == Medium.WATER) {
             Medium catalyzed = resolveCatalystMedium(stack);
             if (catalyzed != null) {
@@ -182,7 +239,6 @@ public final class QuenchTroughBlock extends HorizontalDirectionalBlock {
                 return InteractionResult.SUCCESS;
             }
         }
-
         return InteractionResult.TRY_WITH_EMPTY_HAND;
     }
 
@@ -194,6 +250,15 @@ public final class QuenchTroughBlock extends HorizontalDirectionalBlock {
             Player player,
             BlockHitResult hit
     ) {
+        if (level.getBlockEntity(pos) instanceof ForgingBlockEntities.QuenchTroughBlockEntity qbe
+                && !qbe.getDisplayWorkpiece().isEmpty()) {
+            if (level instanceof ServerLevel serverLevel) {
+                boolean offhandTongs = player.getOffhandItem().is(EarthForging.SMITHING_TONGS.get());
+                retrieveImmersed(serverLevel, pos, qbe, player, offhandTongs, InteractionHand.OFF_HAND, player.getOffhandItem());
+            }
+            return InteractionResult.SUCCESS;
+        }
+
         Medium current = state.getValue(MEDIUM);
         if (player instanceof ServerPlayer sp) {
             if (current == Medium.EMPTY) {
@@ -207,6 +272,38 @@ public final class QuenchTroughBlock extends HorizontalDirectionalBlock {
             }
         }
         return InteractionResult.SUCCESS;
+    }
+
+    private static void retrieveImmersed(
+            ServerLevel serverLevel,
+            BlockPos pos,
+            ForgingBlockEntities.QuenchTroughBlockEntity qbe,
+            Player player,
+            boolean usingTongs,
+            InteractionHand tongsHand,
+            ItemStack tongsStack
+    ) {
+        ItemStack extracted = qbe.takeImmersedItem();
+        if (extracted.isEmpty()) return;
+        ForgingState fs = extracted.get(EarthCoreComponents.FORGING_STATE.get());
+        int tempK = fs != null ? fs.temperatureK() : ForgingState.AMBIENT_TEMP_K;
+        if (ForgingDisciplineMath.shouldBurnBareHand(tempK)) {
+            if (usingTongs) {
+                if (!player.getAbilities().instabuild && tongsStack.is(EarthForging.SMITHING_TONGS.get()) && tongsStack.isDamageableItem()) {
+                    tongsStack.hurtAndBreak(1, player, tongsHand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
+                }
+            } else {
+                player.hurtServer(serverLevel, serverLevel.damageSources().inFire(), 1.0F);
+                if (player instanceof ServerPlayer sp) {
+                    sp.sendSystemMessage(Component.translatable("msg.earth_forging.hot_burn_warning", tempK)
+                            .withStyle(ChatFormatting.RED), true);
+                }
+            }
+        }
+        serverLevel.playSound(null, pos, SoundEvents.PLAYER_SPLASH, SoundSource.BLOCKS, 0.65F, 1.15F);
+        if (!player.getInventory().add(extracted)) {
+            player.drop(extracted, false);
+        }
     }
 
     public static Medium resolveCatalystMedium(ItemStack stack) {

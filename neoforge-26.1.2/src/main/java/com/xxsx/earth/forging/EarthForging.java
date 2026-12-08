@@ -1,7 +1,6 @@
 package com.xxsx.earth.forging;
 
 import com.xxsx.earth.forging.client.EarthForgingClient;
-
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -27,7 +26,7 @@ import org.slf4j.LoggerFactory;
 @Mod(EarthForging.MODID)
 public final class EarthForging {
     public static final String MODID = "earth_forging";
-    public static final String VERSION = "0.4.0";
+    public static final String VERSION = "0.5.0";
     public static final Logger LOGGER = LoggerFactory.getLogger(MODID);
 
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MODID);
@@ -71,30 +70,39 @@ public final class EarthForging {
     public static final DeferredItem<ForgingItems.ForgingHammerItem> FORGING_HAMMER =
             ITEMS.registerItem("forging_hammer", ForgingItems.ForgingHammerItem::new,
                     props -> props.stacksTo(1).durability(256));
+
     public static final DeferredItem<ForgingItems.SmithingTongsItem> SMITHING_TONGS =
             ITEMS.registerItem("smithing_tongs", ForgingItems.SmithingTongsItem::new,
                     props -> props.stacksTo(1).durability(192));
+
     public static final DeferredItem<ForgingItems.WhetstoneItem> WHETSTONE =
             ITEMS.registerItem("whetstone", ForgingItems.WhetstoneItem::new,
                     props -> props.stacksTo(1).durability(96));
+
     public static final DeferredItem<ForgingItems.AlloyBilletItem> ALLOY_BILLET =
             ITEMS.registerItem("alloy_billet", ForgingItems.AlloyBilletItem::new,
                     props -> props.stacksTo(16));
+
     public static final DeferredItem<ForgingItems.CruciblePotItem> CRUCIBLE_POT =
             ITEMS.registerItem("crucible_pot", ForgingItems.CruciblePotItem::new,
                     props -> props.stacksTo(16));
+
     public static final DeferredItem<ForgingItems.DamascusBilletItem> DAMASCUS_BILLET =
             ITEMS.registerItem("damascus_billet", ForgingItems.DamascusBilletItem::new,
                     props -> props.stacksTo(16));
+
     public static final DeferredItem<ForgingItems.FluxPowderItem> FLUX_POWDER =
             ITEMS.registerItem("flux_powder", ForgingItems.FluxPowderItem::new,
                     props -> props.stacksTo(64));
+
     public static final DeferredItem<Item> DAMASCUS_LONGSWORD =
             ITEMS.registerItem("damascus_longsword", Item::new,
                     props -> props.sword(ToolMaterial.DIAMOND, 4.0F, -2.2F).durability(1850));
+
     public static final DeferredItem<Item> DAMASCUS_WAR_PICK =
             ITEMS.registerItem("damascus_war_pick", Item::new,
                     props -> props.pickaxe(ToolMaterial.DIAMOND, 2.0F, -2.6F).durability(1850));
+
     public static final DeferredItem<ForgingItems.MasterworkPommelItem> MASTERWORK_POMMEL =
             ITEMS.registerItem("masterwork_pommel", ForgingItems.MasterworkPommelItem::new,
                     props -> props.stacksTo(16));
@@ -103,7 +111,7 @@ public final class EarthForging {
             "earth_forging",
             () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.earth_forging"))
-                    .icon(() -> new ItemStack(FORGING_HAMMER.get()))
+                    .icon(() -> new ItemStack(FORGE_HEARTH_ITEM.get()))
                     .displayItems((params, output) -> {
                         output.accept(FORGE_HEARTH_ITEM.get());
                         output.accept(QUENCH_TROUGH_ITEM.get());
@@ -128,13 +136,15 @@ public final class EarthForging {
         BLOCKS.register(modEventBus);
         ITEMS.register(modEventBus);
         TABS.register(modEventBus);
+        ForgingBlockEntities.BLOCK_ENTITY_TYPES.register(modEventBus);
         ForgingEnergyBridge.register();
         NeoForge.EVENT_BUS.addListener(ForgingWorldRuntime::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(ForgingWorldRuntime::onRightClickItem);
+        NeoForge.EVENT_BUS.addListener(ForgingWorldRuntime::onLivingIncomingDamage);
         if (FMLEnvironment.getDist() == Dist.CLIENT) {
-            EarthForgingClient.register();
+            EarthForgingClient.register(modEventBus);
         }
-        LOGGER.info("Earth: Forging v{} initialized (5 workshop blocks, 8 forging items, {} curated alloys)",
+        LOGGER.info("Earth: Forging v{} initialized (4 synced physical BlockEntity stations + 3D BER + optional JEI, {} curated alloys)",
                 VERSION, ForgingAlloyCatalog.all().size());
     }
 

@@ -1,6 +1,8 @@
 package com.xxsx.earth.forging;
 
 import com.mojang.serialization.MapCodec;
+import com.xxsx.earth.core.component.EarthCoreComponents;
+import com.xxsx.earth.core.forging.ForgingState;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -11,8 +13,11 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.Container;
+import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -26,17 +31,18 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
 
 /**
- * Blacksmith's Forge Hearth with 4 controllable thermal tiers:
- * 0 = unlit (293 K), 1 = coal/charcoal (1260 K), 2 = bellows forced-air (1480 K), 3 = blaze/lava (1720 K).
+ * Physical Forge Hearth workstation (Earth: Forging v0.5.0):
+ * - Fuel with Coal/Charcoal/Flint & Steel (Tier 1-2) or Blaze/Fire Charge (Tier 3)
+ * - Place cold/warm alloy billets, Damascus billets, blades, or tools visibly onto the coal bed to heat continuously
+ * - Place Refractory Crucible + Iron Ingot/Raw Iron on Heat >= 2 for 80-tick smelting into a glowing hot Alloy Billet
+ * - Retrieve hot items safely with Smithing Tongs; bare hands suffer burn damage at >= 700 K
  */
 public final class ForgeHearthBlock extends HorizontalDirectionalBlock implements EntityBlock {
     public static final MapCodec<ForgeHearthBlock> CODEC = simpleCodec(ForgeHearthBlock::new);
-    public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
     public static final IntegerProperty HEAT_LEVEL = IntegerProperty.create("heat_level", 0, 3);
 
     public ForgeHearthBlock(Properties properties) {
@@ -71,6 +77,15 @@ public final class ForgeHearthBlock extends HorizontalDirectionalBlock implement
     }
 
     @Override
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+        if (level.getBlockEntity(pos) instanceof ForgingBlockEntities.ForgeHearthBlockEntity hbe) {
+            Containers.dropContents(level, pos, (Container) hbe);
+            level.updateNeighbourForOutputSignal(pos, this);
+        }
+        super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
+    }
+
+    @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return this.defaultBlockState()
                 .setValue(FACING, context.getHorizontalDirection().getOpposite())
@@ -88,53 +103,9 @@ public final class ForgeHearthBlock extends HorizontalDirectionalBlock implement
             BlockHitResult hit
     ) {
         int current = state.getValue(HEAT_LEVEL);
-        int target = -1;
-        boolean consumeOne = false;
-        // Hardcore Stage 9: Crucible smelting on lit hearth (HEAT_LEVEL >= 2)
-        if (stack.is(EarthForging.CRUCIBLE_POT.get())) {
-            ItemStack offhand = player.getOffhandItem();
-            if (current < 2) {
-                if (player instanceof ServerPlayer sp) {
-                    sp.sendSystemMessage(Component.translatable("msg.earth_forging.hearth.crucible_need_heat")
-                            .withStyle(ChatFormatting.GOLD), true);
-                }
-                return InteractionResult.SUCCESS;
-            }
-            if (offhand.is(Items.IRON_INGOT) || offhand.is(Items.RAW_IRON)) {
-                if (level instanceof ServerLevel serverLevel) {
-                    if (!player.getAbilities().instabuild) {
-                        offhand.shrink(1);
-                    }
-                    ItemStack billet = new ItemStack(EarthForging.ALLOY_BILLET.get(), 1);
-                    billet.set(com.xxsx.earth.core.component.EarthCoreComponents.FORGING_STATE.get(),
-                            new com.xxsx.earth.core.forging.ForgingState(
-                                    java.util.Map.of("fe", 988, "c", 12),
-                                    ForgingDisciplineMath.hearthTemperatureK(current),
-                                    0, 0, 0, false, "none", 0, false, 0, 0, 0));
-                    if (!player.getInventory().add(billet)) {
-                        player.drop(billet, false);
-                    }
-                    if (level.getBlockEntity(pos) instanceof ForgingBlockEntities.ForgeHearthBlockEntity hbe) {
-                        hbe.consumeFuelTicks(200);
-                    }
-                    serverLevel.playSound(null, pos, SoundEvents.LAVA_POP, SoundSource.BLOCKS, 0.85F, 0.9F);
-                    serverLevel.sendParticles(ParticleTypes.LAVA, pos.getX() + 0.5D, pos.getY() + 1.05D, pos.getZ() + 0.5D,
-                            10, 0.2D, 0.15D, 0.2D, 0.03D);
-                    if (player instanceof ServerPlayer sp) {
-                        sp.sendSystemMessage(Component.translatable("msg.earth_forging.hearth.crucible_cast")
-                                .withStyle(ChatFormatting.GOLD), true);
-                    }
-                }
-                return InteractionResult.SUCCESS;
-            }
-        }
-        if (stack.is(Items.COAL) || stack.is(Items.CHARCOAL) || stack.is(Items.FLINT_AND_STEEL)) {
-            target = Math.max(1, current);
-            consumeOne = !stack.is(Items.FLINT_AND_STEEL);
-        } else if (stack.is(Items.BLAZE_POWDER) || stack.is(Items.BLAZE_ROD) || stack.is(Items.FIRE_CHARGE)) {
-            target = 3;
-            consumeOne = true;
-        } else if (stack.is(Items.WATER_BUCKET) && current > 0) {
+
+        // 1. Extinguish hearth with water bucket
+        if (stack.is(Items.WATER_BUCKET) && current > 0) {
             if (level instanceof ServerLevel serverLevel) {
                 serverLevel.setBlock(pos, state.setValue(HEAT_LEVEL, 0), Block.UPDATE_ALL);
                 serverLevel.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.85F, 1.0F);
@@ -143,6 +114,17 @@ public final class ForgeHearthBlock extends HorizontalDirectionalBlock implement
                         10, 0.25D, 0.15D, 0.25D, 0.03D);
             }
             return InteractionResult.SUCCESS;
+        }
+
+        // 2. Fueling / igniting hearth
+        int target = -1;
+        boolean consumeOne = false;
+        if (stack.is(Items.COAL) || stack.is(Items.CHARCOAL) || stack.is(Items.FLINT_AND_STEEL)) {
+            target = Math.max(1, current);
+            consumeOne = !stack.is(Items.FLINT_AND_STEEL);
+        } else if (stack.is(Items.BLAZE_POWDER) || stack.is(Items.BLAZE_ROD) || stack.is(Items.FIRE_CHARGE)) {
+            target = 3;
+            consumeOne = true;
         }
         if (target >= 0) {
             if (level instanceof ServerLevel serverLevel) {
@@ -168,6 +150,85 @@ public final class ForgeHearthBlock extends HorizontalDirectionalBlock implement
             }
             return InteractionResult.SUCCESS;
         }
+
+        if (!(level.getBlockEntity(pos) instanceof ForgingBlockEntities.ForgeHearthBlockEntity hbe)) {
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
+        }
+
+        // 3. Safe extraction using Smithing Tongs
+        if (stack.is(EarthForging.SMITHING_TONGS.get())) {
+            if (!hbe.getDisplayWorkpiece().isEmpty() || !hbe.getSecondaryDisplayItem().isEmpty()) {
+                if (level instanceof ServerLevel serverLevel) {
+                    extractFromHearth(serverLevel, pos, hbe, player, true, hand, stack);
+                }
+                return InteractionResult.SUCCESS;
+            }
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
+        }
+
+        // 4. Load Iron Ingot / Raw Iron into an already placed Crucible on the hearth
+        if (hbe.hasCrucibleLoaded() && hbe.getSecondaryDisplayItem().isEmpty()
+                && (stack.is(Items.IRON_INGOT) || stack.is(Items.RAW_IRON))) {
+            if (current < 2) {
+                if (player instanceof ServerPlayer sp) {
+                    sp.sendSystemMessage(Component.translatable("msg.earth_forging.hearth.crucible_need_heat")
+                            .withStyle(ChatFormatting.GOLD), true);
+                }
+                return InteractionResult.CONSUME;
+            }
+            if (level instanceof ServerLevel serverLevel) {
+                hbe.setItem(1, stack.copyWithCount(1));
+                hbe.resetSmeltProgress();
+                if (!player.getAbilities().instabuild) {
+                    stack.shrink(1);
+                }
+                serverLevel.playSound(null, pos, SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.75F, 1.15F);
+                serverLevel.sendParticles(ParticleTypes.LAVA, pos.getX() + 0.5, pos.getY() + 1.08, pos.getZ() + 0.5, 4, 0.15, 0.08, 0.15, 0.02);
+                if (player instanceof ServerPlayer sp) {
+                    sp.sendSystemMessage(Component.translatable("msg.earth_forging.hearth.crucible_smelting")
+                            .withStyle(ChatFormatting.GOLD), true);
+                }
+            }
+            return InteractionResult.SUCCESS;
+        }
+
+        // 5. Place Refractory Crucible onto empty hearth coal bed
+        if (stack.is(EarthForging.CRUCIBLE_POT.get()) && hbe.getDisplayWorkpiece().isEmpty()) {
+            if (level instanceof ServerLevel serverLevel) {
+                hbe.setItem(0, stack.copyWithCount(1));
+                hbe.resetSmeltProgress();
+                if (!player.getAbilities().instabuild) {
+                    stack.shrink(1);
+                }
+                serverLevel.playSound(null, pos, SoundEvents.STONE_PLACE, SoundSource.BLOCKS, 0.8F, 0.9F);
+                if (player instanceof ServerPlayer sp) {
+                    sp.sendSystemMessage(Component.translatable("msg.earth_forging.hearth.crucible_placed")
+                            .withStyle(ChatFormatting.YELLOW), true);
+                }
+            }
+            return InteractionResult.SUCCESS;
+        }
+
+        // 6. Place ANY heatable billet / blade / forgeable blank onto the hearth coal bed (fixes P0 cold billet softlock!)
+        if (hbe.getDisplayWorkpiece().isEmpty() && ForgingWorldRuntime.isHeatableItem(stack)) {
+            if (level instanceof ServerLevel serverLevel) {
+                ItemStack placed = stack.copyWithCount(1);
+                if (placed.get(EarthCoreComponents.FORGING_STATE.get()) == null) {
+                    placed.set(EarthCoreComponents.FORGING_STATE.get(),
+                            ForgingBlockEntities.ForgeHearthBlockEntity.initialStateFor(placed));
+                }
+                hbe.setItem(0, placed);
+                if (!player.getAbilities().instabuild) {
+                    stack.shrink(1);
+                }
+                serverLevel.playSound(null, pos, SoundEvents.LANTERN_PLACE, SoundSource.BLOCKS, 0.85F, 0.85F);
+                if (current > 0) {
+                    serverLevel.sendParticles(ParticleTypes.FLAME, pos.getX() + 0.5, pos.getY() + 1.05, pos.getZ() + 0.5, 6, 0.18, 0.08, 0.18, 0.02);
+                }
+            }
+            return InteractionResult.SUCCESS;
+        }
+
         return InteractionResult.TRY_WITH_EMPTY_HAND;
     }
 
@@ -179,6 +240,17 @@ public final class ForgeHearthBlock extends HorizontalDirectionalBlock implement
             Player player,
             BlockHitResult hit
     ) {
+        if (level.getBlockEntity(pos) instanceof ForgingBlockEntities.ForgeHearthBlockEntity hbe) {
+            boolean hasItem = !hbe.getDisplayWorkpiece().isEmpty() || !hbe.getSecondaryDisplayItem().isEmpty();
+            if (hasItem && !player.isShiftKeyDown()) {
+                if (level instanceof ServerLevel serverLevel) {
+                    boolean offhandTongs = player.getOffhandItem().is(EarthForging.SMITHING_TONGS.get());
+                    extractFromHearth(serverLevel, pos, hbe, player, offhandTongs, InteractionHand.OFF_HAND, player.getOffhandItem());
+                }
+                return InteractionResult.SUCCESS;
+            }
+        }
+
         int current = state.getValue(HEAT_LEVEL);
         if (current <= 0) {
             if (player instanceof ServerPlayer sp) {
@@ -203,6 +275,50 @@ public final class ForgeHearthBlock extends HorizontalDirectionalBlock implement
             }
         }
         return InteractionResult.SUCCESS;
+    }
+
+    private static void extractFromHearth(
+            ServerLevel serverLevel,
+            BlockPos pos,
+            ForgingBlockEntities.ForgeHearthBlockEntity hbe,
+            Player player,
+            boolean usingTongs,
+            InteractionHand tongsHand,
+            ItemStack tongsStack
+    ) {
+        ItemStack extracted;
+        if (!hbe.getDisplayWorkpiece().isEmpty()) {
+            extracted = hbe.getDisplayWorkpiece().copy();
+            hbe.setItem(0, ItemStack.EMPTY);
+            hbe.resetSmeltProgress();
+        } else {
+            extracted = hbe.getSecondaryDisplayItem().copy();
+            hbe.setItem(1, ItemStack.EMPTY);
+        }
+        if (extracted.isEmpty()) return;
+
+        ForgingState fs = extracted.get(EarthCoreComponents.FORGING_STATE.get());
+        int tempK = fs != null ? fs.temperatureK() : ForgingState.AMBIENT_TEMP_K;
+        if (ForgingDisciplineMath.shouldBurnBareHand(tempK)) {
+            if (usingTongs) {
+                if (!player.getAbilities().instabuild && tongsStack.is(EarthForging.SMITHING_TONGS.get()) && tongsStack.isDamageableItem()) {
+                    tongsStack.hurtAndBreak(1, player, tongsHand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
+                }
+                serverLevel.playSound(null, pos, SoundEvents.ANVIL_STEP, SoundSource.BLOCKS, 0.7F, 1.35F);
+            } else {
+                player.hurtServer(serverLevel, serverLevel.damageSources().inFire(), 1.0F);
+                serverLevel.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.8F, 1.4F);
+                if (player instanceof ServerPlayer sp) {
+                    sp.sendSystemMessage(Component.translatable("msg.earth_forging.hot_burn_warning", tempK)
+                            .withStyle(ChatFormatting.RED), true);
+                }
+            }
+        } else {
+            serverLevel.playSound(null, pos, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.65F, 1.0F);
+        }
+        if (!player.getInventory().add(extracted)) {
+            player.drop(extracted, false);
+        }
     }
 
     @Override

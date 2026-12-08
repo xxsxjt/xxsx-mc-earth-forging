@@ -22,6 +22,7 @@ import net.minecraft.tags.FluidTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -32,72 +33,76 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /**
- * Active freeform forging gameplay loop owned exclusively by {@code earth_forging}:
- * <ul>
- *   <li>Heating &amp; tempering on {@link ForgeHearthBlock} and vanilla heat blocks</li>
- *   <li>Anvil alloy folding &amp; zone hammering enhanced by Forging Hammer and Smithing Tongs</li>
- *   <li>Plunge quenching in {@link QuenchTroughBlock} or natural/diffused world fluid blocks</li>
- *   <li>Whetstone honing &amp; stress polishing on cool quenched/tempered workpieces</li>
- * </ul>
+ * In-world forging runtime & combat scaling owned by {@code earth_forging}:
+ * - Dedicated workshop blocks (Forge Hearth, Smithing Anvil Station, Quench Trough, Grindstone Wheel)
+ *   run physical BlockEntity state machines directly on their Block classes.
+ * - This runtime handles fallback vanilla heat/anvil/world-fluid quenching, portable Whetstone honing,
+ *   and real {@link ForgingState} combat damage scaling on forged Damascus weapons.
  */
 public final class ForgingWorldRuntime {
     private ForgingWorldRuntime() {}
+
+    public static boolean isHeatableItem(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        Identifier id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        boolean hasState = stack.get(EarthCoreComponents.FORGING_STATE.get()) != null;
+        return ForgingDisciplineMath.isHearthHeatable(
+                id.toString(),
+                hasState,
+                isForgeableBlank(stack),
+                stack.isDamageableItem()
+        );
+    }
+
+    public static void onLivingIncomingDamage(LivingIncomingDamageEvent event) {
+        if (!(event.getSource().getEntity() instanceof LivingEntity attacker)) {
+            return;
+        }
+        ItemStack weapon = attacker.getMainHandItem();
+        if (!weapon.is(EarthForging.DAMASCUS_LONGSWORD.get()) && !weapon.is(EarthForging.DAMASCUS_WAR_PICK.get())) {
+            return;
+        }
+        ForgingState fs = weapon.get(EarthCoreComponents.FORGING_STATE.get());
+        float mult = ForgingDisciplineMath.computeDamascusDamageMultiplier(fs);
+        if (Math.abs(mult - 1.0F) > 0.001F) {
+            event.setAmount(event.getAmount() * mult);
+        }
+    }
 
     public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
         if (event.isCanceled() || event.getHand() != InteractionHand.MAIN_HAND) {
             return;
         }
-        Player player = event.getEntity();
-        ItemStack held = event.getItemStack();
-        if (held.isEmpty()) {
-            return;
-        }
-        ForgingState existing = held.get(EarthCoreComponents.FORGING_STATE.get());
-        boolean forgeableBlank = isForgeableBlank(held);
-        if (!forgeableBlank && existing == null) {
-            return;
-        }
-
         Level level = event.getLevel();
         BlockPos pos = event.getPos();
         BlockState state = level.getBlockState(pos);
+
+        // Dedicated physical workshop stations own their own BlockEntity interactions
+        if (state.is(EarthForging.FORGE_HEARTH.get())
+                || state.is(EarthForging.SMITHING_ANVIL_STATION.get())
+                || state.is(EarthForging.QUENCH_TROUGH.get())
+                || state.is(EarthForging.GRINDSTONE_WHEEL.get())) {
+            return;
+        }
+
+        Player player = event.getEntity();
+        ItemStack held = event.getItemStack();
+        if (held.isEmpty() || !isHeatableItem(held)) {
+            return;
+        }
+        ForgingState existing = held.get(EarthCoreComponents.FORGING_STATE.get());
         boolean holdingTongs = player.getOffhandItem().is(EarthForging.SMITHING_TONGS.get());
 
-        // 1. Plunge-quench directly into a filled Quench Trough
-        if (state.is(EarthForging.QUENCH_TROUGH.get()) && existing != null && existing.isHotForQuench()) {
-            QuenchTroughBlock.Medium medium = state.getValue(QuenchTroughBlock.MEDIUM);
-            if (medium != QuenchTroughBlock.Medium.EMPTY) {
-                if (level instanceof ServerLevel serverLevel) {
-                    boolean isLava = medium == QuenchTroughBlock.Medium.LAVA;
-                    SolutionComposition sol = ForgingDisciplineMath.solutionForTroughMedium(medium.getSerializedName());
-                    performQuench(serverLevel, player, event.getHand(), held, existing, pos, sol, isLava);
-                }
-                event.setCanceled(true);
-                event.setCancellationResult(InteractionResult.SUCCESS);
-                return;
-            }
-        }
-
-        // 2. Heat / temper on Forge Hearth (preferred) or vanilla heat sources
-        int heatTemp = 0;
-        double heatRate = 0.34D;
-        if (state.is(EarthForging.FORGE_HEARTH.get())) {
-            int heatLvl = state.getValue(ForgeHearthBlock.HEAT_LEVEL);
-            heatTemp = ForgingDisciplineMath.hearthTemperatureK(heatLvl);
-            heatRate = ForgingDisciplineMath.hearthHeatingRate(heatLvl, holdingTongs);
-            if (heatLvl <= 0) {
-                heatTemp = 0;
-            }
-        } else {
-            heatTemp = resolveVanillaHeatSourceTempK(state);
-            if (heatTemp > 0 && holdingTongs) {
-                heatRate = 0.42D;
-            }
-        }
+        // 1. Heat / temper on vanilla heat sources (campfire, furnace, blast furnace, lava)
+        int heatTemp = resolveVanillaHeatSourceTempK(state);
         if (heatTemp > 0) {
+            double heatRate = holdingTongs ? 0.42D : 0.34D;
             if (level instanceof ServerLevel serverLevel) {
                 ForgingState cur = existing != null ? existing : initialStateFor(held);
                 boolean wasTempered = cur.tempered();
@@ -119,21 +124,14 @@ public final class ForgingWorldRuntime {
                         ).withStyle(ChatFormatting.GOLD), true);
                     } else if (wasQuenched && !next.quenched()) {
                         sp.sendSystemMessage(Component.translatable(
-                                "msg.earth_core.forge.annealed",
+                                "msg.earth_core.forge.overheated",
                                 next.temperatureK()
-                        ).withStyle(ChatFormatting.YELLOW), true);
+                        ).withStyle(ChatFormatting.RED), true);
                     } else {
-                        ChatFormatting color = next.isHotForQuench() ? ChatFormatting.RED
-                                : (next.isHotForForging() ? ChatFormatting.GOLD : ChatFormatting.YELLOW);
                         sp.sendSystemMessage(Component.translatable(
                                 "msg.earth_core.forge.heated",
-                                next.temperatureK(),
-                                next.isHotForQuench()
-                                        ? Component.translatable("msg.earth_core.forge.temp_quench_ready")
-                                        : (next.isHotForForging()
-                                                ? Component.translatable("msg.earth_core.forge.temp_forge_ready")
-                                                : Component.translatable("msg.earth_core.forge.temp_warming"))
-                        ).withStyle(color), true);
+                                next.temperatureK()
+                        ).withStyle(next.isHotForForging() ? ChatFormatting.RED : ChatFormatting.GOLD), true);
                     }
                 }
             }
@@ -142,11 +140,10 @@ public final class ForgingWorldRuntime {
             return;
         }
 
-        // 3. Anvil: Alloy Folding, Whetstone Honing, or Zone Hammering
-        if (isAnvilBlock(state)) {
+        // 2. Vanilla Anvil fallback: Whetstone honing, alloy folding, or zone hammering
+        if (isAnvilBlock(state) && existing != null) {
             ItemStack offhand = player.getOffhandItem();
-            // 3a. Whetstone honing in offhand
-            if (offhand.is(EarthForging.WHETSTONE.get()) && existing != null) {
+            if (offhand.is(EarthForging.WHETSTONE.get())) {
                 if (level instanceof ServerLevel serverLevel) {
                     ForgingDisciplineMath.HoneOutcome honed = ForgingDisciplineMath.honeWithWhetstone(existing);
                     if (honed.accepted()) {
@@ -154,10 +151,10 @@ public final class ForgingWorldRuntime {
                         if (!player.getAbilities().instabuild && offhand.isDamageableItem()) {
                             offhand.hurtAndBreak(1, player, EquipmentSlot.OFFHAND);
                         }
-                        serverLevel.playSound(null, pos, SoundEvents.GRINDSTONE_USE, SoundSource.BLOCKS, 0.85F, 1.25F);
+                        serverLevel.playSound(null, pos, SoundEvents.GRINDSTONE_USE, SoundSource.BLOCKS, 0.85F, 1.15F);
                         serverLevel.sendParticles(ParticleTypes.CRIT,
-                                pos.getX() + 0.5D, pos.getY() + 1.05D, pos.getZ() + 0.5D,
-                                8, 0.2D, 0.1D, 0.2D, 0.04D);
+                                pos.getX() + 0.5D, pos.getY() + 1.02D, pos.getZ() + 0.5D,
+                                8, 0.2D, 0.12D, 0.2D, 0.04D);
                         if (player instanceof ServerPlayer sp) {
                             sp.sendSystemMessage(Component.translatable(
                                     honed.reasonKey(),
@@ -176,26 +173,19 @@ public final class ForgingWorldRuntime {
                 return;
             }
 
-            Optional<ItemSubstanceRegistry.ItemSubstanceProfile> additiveOpt = lookupAdditive(offhand);
-            boolean hasHammer = hasHammerAvailable(player);
-            boolean shouldIntercept = forgeableBlank
-                    || additiveOpt.isPresent()
-                    || hasHammer
-                    || (existing != null && (existing.temperatureK() >= 500 || player.isShiftKeyDown()));
-            if (!shouldIntercept) {
-                return; // Keep vanilla anvil GUI accessible for cool finished tools when not actively smithing
-            }
             if (level instanceof ServerLevel serverLevel) {
-                ForgingState cur = existing != null ? existing : initialStateFor(held);
-                if (additiveOpt.isPresent()) {
-                    ItemSubstanceRegistry.ItemSubstanceProfile addProfile = additiveOpt.get();
-                    ForgingCraftEngine.FoldOutcome outcome = EarthCoreApi.forgingCraft().foldAdditive(
-                            cur, addProfile.composition(), addProfile.forgeFoldPermille());
+                ForgingState cur = existing;
+                boolean hasHammer = hasHammerAvailable(player);
+                Optional<ItemSubstanceRegistry.ItemSubstanceProfile> additive = lookupAdditive(offhand);
+                if (additive.isPresent()) {
+                    ItemSubstanceRegistry.ItemSubstanceProfile addProfile = additive.get();
+                    ForgingCraftEngine.FoldOutcome outcome = EarthCoreApi.forgingCraft().foldAdditive(cur, addProfile.composition(), addProfile.forgeFoldPermille());
                     if (outcome.accepted()) {
                         applyForgingState(player, event.getHand(), held, outcome.nextState());
                         if (!player.getAbilities().instabuild) {
                             offhand.shrink(1);
                         }
+                        damageHammerIfPresent(player);
                         serverLevel.playSound(null, pos, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.85F, 1.15F);
                         serverLevel.sendParticles(ParticleTypes.LAVA,
                                 pos.getX() + 0.5D, pos.getY() + 1.05D, pos.getZ() + 0.5D,
@@ -218,39 +208,29 @@ public final class ForgingWorldRuntime {
                     ForgingState refined = ForgingDisciplineMath.refineStrikeWithTools(cur, strike, hasHammer, holdingTongs);
                     applyForgingState(player, event.getHand(), held, refined);
                     damageHammerIfPresent(player);
-                    if (holdingTongs && !player.getAbilities().instabuild && offhand.isDamageableItem()
-                            && serverLevel.getRandom().nextInt(3) == 0) {
-                        offhand.hurtAndBreak(1, player, EquipmentSlot.OFFHAND);
+                    if (strike.crackedUntempered()) {
+                        serverLevel.playSound(null, pos, SoundEvents.GLASS_BREAK, SoundSource.BLOCKS, 0.65F, 1.35F);
+                        serverLevel.sendParticles(ParticleTypes.CRIT,
+                                pos.getX() + 0.5D, pos.getY() + 1.05D, pos.getZ() + 0.5D,
+                                10, 0.2D, 0.15D, 0.2D, 0.06D);
+                    } else {
+                        serverLevel.playSound(null, pos, SoundEvents.ANVIL_USE, SoundSource.BLOCKS,
+                                0.85F, strike.coldWorked() ? 1.45F : 1.0F);
+                        serverLevel.sendParticles(strike.coldWorked() ? ParticleTypes.SMOKE : ParticleTypes.LAVA,
+                                pos.getX() + 0.5D, pos.getY() + 1.02D, pos.getZ() + 0.5D,
+                                strike.coldWorked() ? 4 : 9, 0.18D, 0.1D, 0.18D, 0.04D);
                     }
-                    float pitch = strike.coldWorked() || strike.crackedUntempered() ? 1.55F
-                            : (cur.temperatureK() >= 900 ? 0.82F : 1.12F);
-                    serverLevel.playSound(null, pos, SoundEvents.ANVIL_PLACE, SoundSource.BLOCKS, 0.8F, pitch);
-                    serverLevel.sendParticles(
-                            strike.coldWorked() || strike.crackedUntempered() ? ParticleTypes.CRIT : ParticleTypes.FLAME,
-                            pos.getX() + 0.5D, pos.getY() + 1.05D, pos.getZ() + 0.5D,
-                            strike.coldWorked() ? 6 : 10, 0.22D, 0.12D, 0.22D, 0.04D);
                     if (player instanceof ServerPlayer sp) {
-                        Component zoneName = Component.translatable("msg.earth_core.forge.zone." + zone.id());
-                        if (strike.crackedUntempered()) {
-                            sp.sendSystemMessage(Component.translatable(
-                                    "msg.earth_core.forge.strike_untempered_crack",
-                                    zoneName, refined.structuralStress()
-                            ).withStyle(ChatFormatting.RED), true);
-                        } else if (strike.coldWorked()) {
-                            sp.sendSystemMessage(Component.translatable(
-                                    "msg.earth_core.forge.strike_cold",
-                                    zoneName, refined.temperatureK(), refined.structuralStress()
-                            ).withStyle(ChatFormatting.YELLOW), true);
-                        } else {
-                            sp.sendSystemMessage(Component.translatable(
-                                    "msg.earth_core.forge.strike_clean",
-                                    zoneName,
-                                    refined.spineStrikes(),
-                                    refined.edgeStrikes(),
-                                    refined.tipStrikes(),
-                                    refined.temperatureK()
-                            ).withStyle(ChatFormatting.AQUA), true);
-                        }
+                        String key = strike.crackedUntempered()
+                                ? "msg.earth_core.forge.struck_cracked"
+                                : (strike.coldWorked() ? "msg.earth_core.forge.struck_cold" : "msg.earth_core.forge.struck_hot");
+                        sp.sendSystemMessage(Component.translatable(
+                                key,
+                                Component.translatable("msg.earth_core.forge.zone." + zone.name().toLowerCase()),
+                                refined.spineStrikes(), refined.edgeStrikes(), refined.tipStrikes(),
+                                refined.structuralStress()
+                        ).withStyle(strike.crackedUntempered() ? ChatFormatting.RED
+                                : (strike.coldWorked() ? ChatFormatting.YELLOW : ChatFormatting.GOLD)), true);
                     }
                 }
             }
@@ -259,23 +239,19 @@ public final class ForgingWorldRuntime {
         }
     }
 
-    /**
-     * Plunge-quench hot workpieces (>= 950 K) into natural/diffused world water/lava, OR
-     * crouch-right-click with a Whetstone in offhand to hone a cool quenched blade anywhere.
-     */
     public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
         if (event.isCanceled() || event.getHand() != InteractionHand.MAIN_HAND) {
             return;
         }
+        Player player = event.getEntity();
         ItemStack held = event.getItemStack();
         ForgingState existing = held.get(EarthCoreComponents.FORGING_STATE.get());
         if (existing == null) {
             return;
         }
         Level level = event.getLevel();
-        Player player = event.getEntity();
 
-        // Offhand Whetstone field honing when sneaking
+        // Portable Whetstone honing when sneaking with Whetstone in offhand
         ItemStack offhand = player.getOffhandItem();
         if (player.isShiftKeyDown() && offhand.is(EarthForging.WHETSTONE.get())) {
             if (level instanceof ServerLevel serverLevel) {
@@ -285,7 +261,7 @@ public final class ForgingWorldRuntime {
                     if (!player.getAbilities().instabuild && offhand.isDamageableItem()) {
                         offhand.hurtAndBreak(1, player, EquipmentSlot.OFFHAND);
                     }
-                    serverLevel.playSound(null, player.blockPosition(), SoundEvents.GRINDSTONE_USE, SoundSource.PLAYERS, 0.75F, 1.25F);
+                    serverLevel.playSound(null, player.blockPosition(), SoundEvents.GRINDSTONE_USE, SoundSource.PLAYERS, 0.8F, 1.2F);
                     if (player instanceof ServerPlayer sp) {
                         sp.sendSystemMessage(Component.translatable(
                                 honed.reasonKey(),
@@ -304,7 +280,7 @@ public final class ForgingWorldRuntime {
             return;
         }
 
-        // World fluid plunge quench
+        // World fluid plunge quench (rivers, lakes, lava pools)
         if (!existing.isHotForQuench()) {
             return;
         }
@@ -419,8 +395,7 @@ public final class ForgingWorldRuntime {
     }
 
     private static ForgingState initialStateFor(ItemStack stack) {
-        Identifier id = BuiltInRegistries.ITEM.getKey(stack.getItem());
-        return ForgingState.ofAlloy(EarthCoreApi.itemSubstances().defaultPermilleFor(id.toString()));
+        return ForgingBlockEntities.ForgeHearthBlockEntity.initialStateFor(stack);
     }
 
     private static Optional<ItemSubstanceRegistry.ItemSubstanceProfile> lookupAdditive(ItemStack offhand) {
@@ -467,7 +442,7 @@ public final class ForgingWorldRuntime {
             if (shown >= 3) break;
             if (shown > 0) sb.append(" · ");
             String shortName = e.getKey().contains(":") ? e.getKey().substring(e.getKey().indexOf(':') + 1) : e.getKey();
-            sb.append(shortName).append(' ').append(String.format("%.1f%%", e.getValue() / 10.0D));
+            sb.append(shortName).append(' ' ).append(String.format("%.1f%%", e.getValue() / 10.0D));
             shown++;
         }
         return sb.toString();

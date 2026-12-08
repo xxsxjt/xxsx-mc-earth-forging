@@ -1,15 +1,22 @@
 package com.xxsx.earth.forging;
 
+import com.xxsx.earth.core.api.v1.EarthCoreApi;
 import com.xxsx.earth.core.component.EarthCoreComponents;
+import com.xxsx.earth.core.forging.ForgingCraftEngine;
 import com.xxsx.earth.core.forging.ForgingState;
+import com.xxsx.earth.core.forging.StrikeZone;
 import java.util.Map;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Container;
+import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -17,11 +24,18 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 
+/**
+ * Physical in-world workshop stations for Earth: Forging v0.5.0:
+ * - {@link BellowsBlock}: stokes adjacent lit Forge Hearth while draining fuel
+ * - {@link SmithingAnvilStationBlock}: physical workpiece placement + flux/pommel + multi-strike hammer forging
+ * - {@link GrindstoneWheelBlock}: physical blade mounting + 3-pass stress honing (zero free repair)
+ */
 public final class WorkshopBlocks {
-
     public static final int HOT_FORGE_MIN_TEMP_K = 1050;
     public static final int GRINDSTONE_MAX_TEMP_K = 420;
     public static final int BELLOWS_FUEL_DRAIN_TICKS = 120;
@@ -56,7 +70,7 @@ public final class WorkshopBlocks {
                     if (level.getBlockEntity(adj) instanceof ForgingBlockEntities.ForgeHearthBlockEntity hbe) {
                         hbe.consumeFuelTicks(BELLOWS_FUEL_DRAIN_TICKS);
                     }
-                    playFx(level, adj, SoundEvents.BREEZE_IDLE_AIR, ParticleTypes.FLAME);
+                    playFx(level, adj, SoundEvents.BREEZE_IDLE_AIR, ParticleTypes.FLAME, 1.0F);
                     player.sendOverlayMessage(Component.translatable("message.earth_forging.bellows_stoked",
                             next, ForgingDisciplineMath.hearthTemperatureK(next)));
                     return InteractionResult.SUCCESS;
@@ -67,154 +81,423 @@ public final class WorkshopBlocks {
         }
     }
 
-    public static final class SmithingAnvilStationBlock extends Block {
+    public static final class SmithingAnvilStationBlock extends Block implements EntityBlock {
         public SmithingAnvilStationBlock(Properties props) { super(props); }
+
+        @Override
+        public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+            return new ForgingBlockEntities.SmithingAnvilStationBlockEntity(pos, state);
+        }
+
+        @Override
+        protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+            if (level.getBlockEntity(pos) instanceof ForgingBlockEntities.SmithingAnvilStationBlockEntity abe) {
+                Containers.dropContents(level, pos, (Container) abe);
+                level.updateNeighbourForOutputSignal(pos, this);
+            }
+            super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
+        }
 
         @Override
         protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                               Player player, InteractionHand hand, BlockHitResult hit) {
+            if (!(level.getBlockEntity(pos) instanceof ForgingBlockEntities.SmithingAnvilStationBlockEntity abe)) {
+                return InteractionResult.PASS;
+            }
             if (level.isClientSide()) return InteractionResult.SUCCESS;
-            ItemStack offhand = player.getOffhandItem();
+            ServerLevel sl = (ServerLevel) level;
+            ItemStack workpiece = abe.getDisplayWorkpiece();
 
-            if (stack.is(EarthForging.ALLOY_BILLET.get()) && offhand.is(EarthForging.FLUX_POWDER.get())) {
-                ForgingState fs = stack.get(EarthCoreComponents.FORGING_STATE.get());
-                if (!canHotForge(fs)) {
-                    player.sendOverlayMessage(Component.translatable("message.earth_forging.anvil_too_cold", HOT_FORGE_MIN_TEMP_K));
-                    return InteractionResult.CONSUME;
+            // 1. Safe retrieval with Smithing Tongs
+            if (stack.is(EarthForging.SMITHING_TONGS.get())) {
+                if (!workpiece.isEmpty()) {
+                    retrieveAnvilContents(sl, pos, abe, player, true, hand, stack);
+                    return InteractionResult.SUCCESS;
                 }
+                return InteractionResult.CONSUME;
+            }
+
+            // 2. Place a workpiece visibly onto the empty anvil face
+            if (workpiece.isEmpty()) {
+                if (ForgingWorldRuntime.isHeatableItem(stack)) {
+                    ItemStack placed = stack.copyWithCount(1);
+                    if (placed.get(EarthCoreComponents.FORGING_STATE.get()) == null) {
+                        placed.set(EarthCoreComponents.FORGING_STATE.get(),
+                                ForgingBlockEntities.ForgeHearthBlockEntity.initialStateFor(placed));
+                    }
+                    abe.setItem(0, placed);
+                    abe.clearProgress();
+                    if (!player.getAbilities().instabuild) {
+                        stack.shrink(1);
+                    }
+                    sl.playSound(null, pos, SoundEvents.ANVIL_PLACE, SoundSource.BLOCKS, 0.75F, 1.15F);
+                    return InteractionResult.SUCCESS;
+                }
+                return InteractionResult.TRY_WITH_EMPTY_HAND;
+            }
+
+            // 3. Dust Flux Powder onto an Alloy Billet on the anvil
+            if (stack.is(EarthForging.FLUX_POWDER.get())
+                    && workpiece.is(EarthForging.ALLOY_BILLET.get())
+                    && !abe.hasFluxOverlay()) {
+                abe.setItem(1, stack.copyWithCount(1));
+                abe.setProgress(0, ForgingDisciplineMath.ANVIL_FOLD_HITS_REQUIRED, false);
                 if (!player.getAbilities().instabuild) {
                     stack.shrink(1);
-                    offhand.shrink(1);
                 }
-                ItemStack damascus = new ItemStack(EarthForging.DAMASCUS_BILLET.get(), 1);
-                Map<String, Integer> alloy = !fs.alloyPermille().isEmpty() ? fs.alloyPermille() : Map.of("fe", 982, "c", 18);
-                damascus.set(EarthCoreComponents.FORGING_STATE.get(), new ForgingState(
-                        alloy,
-                        Math.max(950, fs.temperatureK() - 60),
-                        fs.spineStrikes() + 2,
-                        fs.edgeStrikes() + 2,
-                        fs.tipStrikes() + 1,
-                        false,
-                        "none",
-                        0,
-                        false,
-                        fs.temperCycles(),
-                        Math.min(1000, fs.structuralStress() + 90),
-                        fs.foldingCount() + 4
-                ));
-                if (!player.getInventory().add(damascus)) player.drop(damascus, false);
-                playFx(level, pos, SoundEvents.ANVIL_USE, ParticleTypes.FLAME);
-                player.sendOverlayMessage(Component.translatable("message.earth_forging.anvil_damascus_folded"));
+                playFx(sl, pos, SoundEvents.SAND_PLACE, ParticleTypes.WHITE_ASH, 1.1F);
                 return InteractionResult.SUCCESS;
             }
 
-            if (stack.is(EarthForging.DAMASCUS_BILLET.get()) && offhand.is(EarthForging.FORGING_HAMMER.get())) {
-                ForgingState fs = stack.get(EarthCoreComponents.FORGING_STATE.get());
-                if (!canHotForge(fs)) {
-                    player.sendOverlayMessage(Component.translatable("message.earth_forging.anvil_too_cold", HOT_FORGE_MIN_TEMP_K));
-                    return InteractionResult.CONSUME;
-                }
-                if (!player.getAbilities().instabuild) {
-                    stack.shrink(1);
-                    offhand.hurtAndBreak(4, player, EquipmentSlot.OFFHAND);
-                }
-                boolean warPick = player.isShiftKeyDown();
-                ItemStack weapon = new ItemStack(warPick ? EarthForging.DAMASCUS_WAR_PICK.get() : EarthForging.DAMASCUS_LONGSWORD.get(), 1);
-                Map<String, Integer> alloy = !fs.alloyPermille().isEmpty() ? fs.alloyPermille() : Map.of("fe", 982, "c", 18);
-                weapon.set(EarthCoreComponents.FORGING_STATE.get(), new ForgingState(
-                        alloy,
-                        Math.max(900, fs.temperatureK() - 120),
-                        fs.spineStrikes() + 4,
-                        fs.edgeStrikes() + 6,
-                        fs.tipStrikes() + 3,
-                        false,
-                        "none",
-                        0,
-                        false,
-                        fs.temperCycles(),
-                        Math.min(1000, fs.structuralStress() + 160),
-                        Math.max(4, fs.foldingCount() + 2)
-                ));
-                if (!player.getInventory().add(weapon)) player.drop(weapon, false);
-                playFx(level, pos, SoundEvents.ANVIL_USE, ParticleTypes.LAVA);
-                player.sendOverlayMessage(Component.translatable(
-                        warPick ? "message.earth_forging.anvil_forged_war_pick" : "message.earth_forging.anvil_forged_longsword"));
-                return InteractionResult.SUCCESS;
-            }
-
-            if ((stack.is(EarthForging.DAMASCUS_LONGSWORD.get()) || stack.is(EarthForging.DAMASCUS_WAR_PICK.get()))
-                    && offhand.is(EarthForging.MASTERWORK_POMMEL.get())) {
-                ForgingState fs = stack.get(EarthCoreComponents.FORGING_STATE.get());
+            // 4. Mount Counterweight Pommel onto a quenched Damascus weapon on the anvil
+            if (stack.is(EarthForging.MASTERWORK_POMMEL.get())
+                    && (workpiece.is(EarthForging.DAMASCUS_LONGSWORD.get()) || workpiece.is(EarthForging.DAMASCUS_WAR_PICK.get()))
+                    && !abe.hasPommelOverlay()) {
+                ForgingState fs = workpiece.get(EarthCoreComponents.FORGING_STATE.get());
                 if (fs == null || !fs.quenched()) {
                     player.sendOverlayMessage(Component.translatable("message.earth_forging.anvil_pommel_need_quench"));
                     return InteractionResult.CONSUME;
                 }
+                abe.setItem(1, stack.copyWithCount(1));
+                abe.setProgress(0, ForgingDisciplineMath.ANVIL_POMMEL_HITS_REQUIRED, false);
                 if (!player.getAbilities().instabuild) {
-                    offhand.shrink(1);
+                    stack.shrink(1);
                 }
-                ForgingState balanced = new ForgingState(
-                        fs.alloyPermille(),
-                        fs.temperatureK(),
-                        fs.spineStrikes() + 1,
-                        fs.edgeStrikes(),
-                        fs.tipStrikes(),
-                        fs.quenched(),
-                        fs.quenchMedium(),
-                        fs.quenchSpiritPpm(),
-                        fs.tempered(),
-                        fs.temperCycles(),
-                        Math.max(0, fs.structuralStress() - 100),
-                        fs.foldingCount()
-                );
-                stack.set(EarthCoreComponents.FORGING_STATE.get(), balanced);
-                playFx(level, pos, SoundEvents.ANVIL_USE, ParticleTypes.CRIT);
-                player.sendOverlayMessage(Component.translatable("message.earth_forging.anvil_pommel_balanced"));
+                playFx(sl, pos, SoundEvents.ANVIL_STEP, ParticleTypes.CRIT, 1.2F);
                 return InteractionResult.SUCCESS;
             }
 
-            player.sendOverlayMessage(Component.translatable("message.earth_forging.anvil_station_hint"));
+            // 5. Physical multi-strike hammering with Forging Hammer
+            if (stack.is(EarthForging.FORGING_HAMMER.get())) {
+                return handleHammerStrike(sl, pos, abe, workpiece, player, hand, stack, hit);
+            }
+
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
+        }
+
+        @Override
+        protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+            if (!(level.getBlockEntity(pos) instanceof ForgingBlockEntities.SmithingAnvilStationBlockEntity abe)) {
+                return InteractionResult.PASS;
+            }
+            if (level.isClientSide()) return InteractionResult.SUCCESS;
+            if (!abe.getDisplayWorkpiece().isEmpty()) {
+                boolean offhandTongs = player.getOffhandItem().is(EarthForging.SMITHING_TONGS.get());
+                retrieveAnvilContents((ServerLevel) level, pos, abe, player, offhandTongs, InteractionHand.OFF_HAND, player.getOffhandItem());
+                return InteractionResult.SUCCESS;
+            }
             return InteractionResult.CONSUME;
+        }
+
+        private static InteractionResult handleHammerStrike(
+                ServerLevel sl,
+                BlockPos pos,
+                ForgingBlockEntities.SmithingAnvilStationBlockEntity abe,
+                ItemStack workpiece,
+                Player player,
+                InteractionHand hand,
+                ItemStack hammer,
+                BlockHitResult hit
+        ) {
+            ForgingState fs = workpiece.get(EarthCoreComponents.FORGING_STATE.get());
+            if (fs == null) {
+                fs = ForgingBlockEntities.ForgeHearthBlockEntity.initialStateFor(workpiece);
+            }
+
+            // Case A: Riveting mounted Counterweight Pommel (2 strikes, quenched blade)
+            if (abe.hasPommelOverlay()
+                    && (workpiece.is(EarthForging.DAMASCUS_LONGSWORD.get()) || workpiece.is(EarthForging.DAMASCUS_WAR_PICK.get()))) {
+                if (!fs.quenched()) {
+                    player.sendOverlayMessage(Component.translatable("message.earth_forging.anvil_pommel_need_quench"));
+                    return InteractionResult.CONSUME;
+                }
+                damageTool(player, hand, hammer);
+                int nextHit = abe.hammerHits() + 1;
+                int target = ForgingDisciplineMath.ANVIL_POMMEL_HITS_REQUIRED;
+                playFx(sl, pos, SoundEvents.ANVIL_USE, ParticleTypes.CRIT, 0.95F + nextHit * 0.12F);
+                if (nextHit >= target) {
+                    ForgingState balanced = new ForgingState(
+                            fs.alloyPermille(),
+                            fs.temperatureK(),
+                            fs.spineStrikes() + 2,
+                            fs.edgeStrikes(),
+                            fs.tipStrikes(),
+                            fs.quenched(),
+                            fs.quenchMedium(),
+                            fs.quenchSpiritPpm(),
+                            fs.tempered(),
+                            fs.temperCycles(),
+                            Math.max(0, fs.structuralStress() - 120),
+                            fs.foldingCount()
+                    );
+                    workpiece.set(EarthCoreComponents.FORGING_STATE.get(), balanced);
+                    abe.setItem(1, ItemStack.EMPTY);
+                    abe.setItem(0, workpiece);
+                    abe.clearProgress();
+                    player.sendOverlayMessage(Component.translatable("message.earth_forging.anvil_pommel_balanced"));
+                } else {
+                    abe.setProgress(nextHit, target, false);
+                }
+                return InteractionResult.SUCCESS;
+            }
+
+            // Case B: Folding Fluxed Alloy Billet -> Damascus Billet (4 hot strikes >= 1050 K)
+            if (workpiece.is(EarthForging.ALLOY_BILLET.get()) && abe.hasFluxOverlay()) {
+                if (!canHotForge(fs)) {
+                    sl.playSound(null, pos, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 0.5F, 1.5F);
+                    player.sendOverlayMessage(Component.translatable("message.earth_forging.anvil_too_cold", HOT_FORGE_MIN_TEMP_K));
+                    return InteractionResult.CONSUME;
+                }
+                damageTool(player, hand, hammer);
+                int nextHit = abe.hammerHits() + 1;
+                int target = ForgingDisciplineMath.ANVIL_FOLD_HITS_REQUIRED;
+                int cooledTemp = Math.max(293, fs.temperatureK() - ForgingDisciplineMath.ANVIL_TEMP_LOSS_PER_HIT_K);
+                playFx(sl, pos, SoundEvents.ANVIL_USE, ParticleTypes.LAVA, 0.9F + nextHit * 0.08F);
+                if (nextHit >= target) {
+                    ItemStack damascus = new ItemStack(EarthForging.DAMASCUS_BILLET.get(), 1);
+                    Map<String, Integer> alloy = !fs.alloyPermille().isEmpty() ? fs.alloyPermille() : Map.of("fe", 982, "c", 18);
+                    damascus.set(EarthCoreComponents.FORGING_STATE.get(), new ForgingState(
+                            alloy,
+                            cooledTemp,
+                            fs.spineStrikes() + 2,
+                            fs.edgeStrikes() + 2,
+                            fs.tipStrikes() + 1,
+                            false, "none", 0, false,
+                            fs.temperCycles(),
+                            Math.min(1000, fs.structuralStress() + 80),
+                            fs.foldingCount() + 4
+                    ));
+                    abe.setItem(1, ItemStack.EMPTY);
+                    abe.setItem(0, damascus);
+                    abe.clearProgress();
+                    player.sendOverlayMessage(Component.translatable("message.earth_forging.anvil_damascus_folded"));
+                } else {
+                    workpiece.set(EarthCoreComponents.FORGING_STATE.get(), withTemp(fs, cooledTemp));
+                    abe.setProgress(nextHit, target, false);
+                }
+                return InteractionResult.SUCCESS;
+            }
+
+            // Case C: Forging Hot Damascus Billet -> Damascus Longsword or (Sneak) War Pick (6 hot strikes >= 1050 K)
+            if (workpiece.is(EarthForging.DAMASCUS_BILLET.get())) {
+                if (!canHotForge(fs)) {
+                    sl.playSound(null, pos, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 0.5F, 1.5F);
+                    player.sendOverlayMessage(Component.translatable("message.earth_forging.anvil_too_cold", HOT_FORGE_MIN_TEMP_K));
+                    return InteractionResult.CONSUME;
+                }
+                damageTool(player, hand, hammer);
+                boolean warPick = abe.hammerHits() > 0 ? abe.warPickMode() : player.isShiftKeyDown();
+                int nextHit = abe.hammerHits() + 1;
+                int target = ForgingDisciplineMath.ANVIL_BLADE_HITS_REQUIRED;
+                int cooledTemp = Math.max(293, fs.temperatureK() - ForgingDisciplineMath.ANVIL_TEMP_LOSS_PER_HIT_K);
+                playFx(sl, pos, SoundEvents.ANVIL_USE, ParticleTypes.LAVA, 0.88F + nextHit * 0.07F);
+                if (nextHit >= target) {
+                    ItemStack weapon = new ItemStack(
+                            warPick ? EarthForging.DAMASCUS_WAR_PICK.get() : EarthForging.DAMASCUS_LONGSWORD.get(), 1);
+                    Map<String, Integer> alloy = !fs.alloyPermille().isEmpty() ? fs.alloyPermille() : Map.of("fe", 982, "c", 18);
+                    weapon.set(EarthCoreComponents.FORGING_STATE.get(), new ForgingState(
+                            alloy,
+                            cooledTemp,
+                            fs.spineStrikes() + 4,
+                            fs.edgeStrikes() + 6,
+                            fs.tipStrikes() + 3,
+                            false, "none", 0, false,
+                            fs.temperCycles(),
+                            Math.min(1000, fs.structuralStress() + 140),
+                            Math.max(4, fs.foldingCount() + 2)
+                    ));
+                    abe.setItem(0, weapon);
+                    abe.clearProgress();
+                    player.sendOverlayMessage(Component.translatable(
+                            warPick ? "message.earth_forging.anvil_forged_war_pick" : "message.earth_forging.anvil_forged_longsword"));
+                } else {
+                    workpiece.set(EarthCoreComponents.FORGING_STATE.get(), withTemp(fs, cooledTemp));
+                    abe.setProgress(nextHit, target, warPick);
+                }
+                return InteractionResult.SUCCESS;
+            }
+
+            // Case D: General zone hammering of any heated blank/blade resting on the anvil
+            boolean holdingTongs = player.getOffhandItem().is(EarthForging.SMITHING_TONGS.get());
+            StrikeZone zone = player.isShiftKeyDown()
+                    ? StrikeZone.EDGE
+                    : (player.isSprinting() ? StrikeZone.TIP : StrikeZone.SPINE);
+            ForgingCraftEngine.StrikeOutcome raw = EarthCoreApi.forgingCraft().strike(fs, zone);
+            ForgingState refined = ForgingDisciplineMath.refineStrikeWithTools(fs, raw, true, holdingTongs);
+            workpiece.set(EarthCoreComponents.FORGING_STATE.get(), refined);
+            damageTool(player, hand, hammer);
+            abe.syncToClient();
+            playFx(sl, pos, SoundEvents.ANVIL_USE, raw.coldWorked() ? ParticleTypes.SMOKE : ParticleTypes.LAVA, raw.coldWorked() ? 1.4F : 1.0F);
+            return InteractionResult.SUCCESS;
+        }
+
+        private static void retrieveAnvilContents(
+                ServerLevel sl,
+                BlockPos pos,
+                ForgingBlockEntities.SmithingAnvilStationBlockEntity abe,
+                Player player,
+                boolean usingTongs,
+                InteractionHand tongsHand,
+                ItemStack tongsStack
+        ) {
+            ItemStack wp = abe.getDisplayWorkpiece().copy();
+            ItemStack att = abe.getSecondaryDisplayItem().copy();
+            abe.setItem(0, ItemStack.EMPTY);
+            abe.setItem(1, ItemStack.EMPTY);
+            abe.clearProgress();
+
+            ForgingState fs = wp.get(EarthCoreComponents.FORGING_STATE.get());
+            int tempK = fs != null ? fs.temperatureK() : ForgingState.AMBIENT_TEMP_K;
+            if (ForgingDisciplineMath.shouldBurnBareHand(tempK)) {
+                if (usingTongs) {
+                    damageTool(player, tongsHand, tongsStack);
+                    sl.playSound(null, pos, SoundEvents.ANVIL_STEP, SoundSource.BLOCKS, 0.7F, 1.3F);
+                } else {
+                    player.hurtServer(sl, sl.damageSources().inFire(), 1.0F);
+                    if (player instanceof ServerPlayer sp) {
+                        sp.sendSystemMessage(Component.translatable("msg.earth_forging.hot_burn_warning", tempK)
+                                .withStyle(ChatFormatting.RED), true);
+                    }
+                }
+            } else {
+                sl.playSound(null, pos, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.65F, 1.0F);
+            }
+            if (!wp.isEmpty() && !player.getInventory().add(wp)) {
+                player.drop(wp, false);
+            }
+            if (!att.isEmpty() && !player.getInventory().add(att)) {
+                player.drop(att, false);
+            }
+        }
+
+        private static ForgingState withTemp(ForgingState fs, int tempK) {
+            return new ForgingState(
+                    fs.alloyPermille(), tempK,
+                    fs.spineStrikes(), fs.edgeStrikes(), fs.tipStrikes(),
+                    fs.quenched(), fs.quenchMedium(), fs.quenchSpiritPpm(),
+                    fs.tempered(), fs.temperCycles(), fs.structuralStress(), fs.foldingCount());
         }
     }
 
-    public static final class GrindstoneWheelBlock extends Block {
+    public static final class GrindstoneWheelBlock extends Block implements EntityBlock {
         public GrindstoneWheelBlock(Properties props) { super(props); }
+
+        @Override
+        public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+            return new ForgingBlockEntities.GrindstoneWheelBlockEntity(pos, state);
+        }
+
+        @Override
+        protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+            if (level.getBlockEntity(pos) instanceof ForgingBlockEntities.GrindstoneWheelBlockEntity gbe) {
+                Containers.dropContents(level, pos, (Container) gbe);
+                level.updateNeighbourForOutputSignal(pos, this);
+            }
+            super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
+        }
 
         @Override
         protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                               Player player, InteractionHand hand, BlockHitResult hit) {
+            if (!(level.getBlockEntity(pos) instanceof ForgingBlockEntities.GrindstoneWheelBlockEntity gbe)) {
+                return InteractionResult.PASS;
+            }
             if (level.isClientSide()) return InteractionResult.SUCCESS;
-            ForgingState fs = stack.get(EarthCoreComponents.FORGING_STATE.get());
-            if (stack.isEmpty() || !canGrindStress(fs)) {
-                player.sendOverlayMessage(Component.translatable("message.earth_forging.grindstone_need_quenched", GRINDSTONE_MAX_TEMP_K));
+
+            // Mount quenched & cooled blade onto the wheel
+            if (gbe.getDisplayWorkpiece().isEmpty()) {
+                ForgingState fs = stack.get(EarthCoreComponents.FORGING_STATE.get());
+                if (stack.isEmpty() || !canGrindStress(fs)) {
+                    player.sendOverlayMessage(Component.translatable("message.earth_forging.grindstone_need_quenched", GRINDSTONE_MAX_TEMP_K));
+                    return InteractionResult.CONSUME;
+                }
+                gbe.mountBlade(stack.copyWithCount(1));
+                if (!player.getAbilities().instabuild) {
+                    stack.shrink(1);
+                }
+                playFx(level, pos, SoundEvents.GRINDSTONE_USE, ParticleTypes.CRIT, 0.9F);
+                return InteractionResult.SUCCESS;
+            }
+
+            // Use whetstone or empty hand to perform grinding pass
+            if (stack.is(EarthForging.WHETSTONE.get())) {
+                damageTool(player, hand, stack);
+                return performGrindPass((ServerLevel) level, pos, gbe, player, true);
+            }
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
+        }
+
+        @Override
+        protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+            if (!(level.getBlockEntity(pos) instanceof ForgingBlockEntities.GrindstoneWheelBlockEntity gbe)) {
+                return InteractionResult.PASS;
+            }
+            if (level.isClientSide()) return InteractionResult.SUCCESS;
+            if (gbe.getDisplayWorkpiece().isEmpty()) {
                 return InteractionResult.CONSUME;
             }
+            if (player.isShiftKeyDown() || gbe.grindPasses() >= ForgingDisciplineMath.GRINDSTONE_PASSES_REQUIRED) {
+                ItemStack blade = gbe.takeBlade();
+                if (!blade.isEmpty() && !player.getInventory().add(blade)) {
+                    player.drop(blade, false);
+                }
+                level.playSound(null, pos, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.7F, 1.05F);
+                return InteractionResult.SUCCESS;
+            }
+            return performGrindPass((ServerLevel) level, pos, gbe, player, false);
+        }
+
+        private static InteractionResult performGrindPass(
+                ServerLevel sl,
+                BlockPos pos,
+                ForgingBlockEntities.GrindstoneWheelBlockEntity gbe,
+                Player player,
+                boolean withWhetstone
+        ) {
+            ItemStack blade = gbe.getDisplayWorkpiece();
+            ForgingState fs = blade.get(EarthCoreComponents.FORGING_STATE.get());
+            if (fs == null || !canGrindStress(fs)) {
+                return InteractionResult.CONSUME;
+            }
+            gbe.incrementPass();
+            int pass = gbe.grindPasses();
+            int stressStep = withWhetstone ? 70 : 50;
+            boolean finished = pass >= ForgingDisciplineMath.GRINDSTONE_PASSES_REQUIRED;
             ForgingState honed = new ForgingState(
                     fs.alloyPermille(),
-                    Math.max(293, fs.temperatureK() - 30),
+                    Math.max(293, fs.temperatureK() - 15),
                     fs.spineStrikes(),
-                    fs.edgeStrikes() + 1,
-                    fs.tipStrikes() + 1,
+                    fs.edgeStrikes() + (finished ? 2 : 0),
+                    fs.tipStrikes() + (finished ? 1 : 0),
                     fs.quenched(),
                     fs.quenchMedium(),
                     fs.quenchSpiritPpm(),
-                    true,
+                    finished || fs.tempered(),
                     fs.temperCycles(),
-                    Math.max(0, fs.structuralStress() - 150),
+                    Math.max(0, fs.structuralStress() - stressStep),
                     fs.foldingCount()
             );
-            stack.set(EarthCoreComponents.FORGING_STATE.get(), honed);
-            playFx(level, pos, SoundEvents.GRINDSTONE_USE, ParticleTypes.CRIT);
-            player.sendOverlayMessage(Component.translatable("message.earth_forging.grindstone_honed"));
+            blade.set(EarthCoreComponents.FORGING_STATE.get(), honed);
+            gbe.syncToClient();
+            playFx(sl, pos, SoundEvents.GRINDSTONE_USE, ParticleTypes.CRIT, 0.95F + pass * 0.1F);
+            if (finished) {
+                player.sendOverlayMessage(Component.translatable("message.earth_forging.grindstone_honed"));
+            }
             return InteractionResult.SUCCESS;
         }
     }
 
+    static void damageTool(Player player, InteractionHand hand, ItemStack tool) {
+        if (!player.getAbilities().instabuild && !tool.isEmpty() && tool.isDamageableItem()) {
+            tool.hurtAndBreak(1, player, hand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
+        }
+    }
+
     static void playFx(Level level, BlockPos pos, net.minecraft.sounds.SoundEvent sound,
-                       net.minecraft.core.particles.SimpleParticleType particle) {
-        level.playSound(null, pos, sound, SoundSource.BLOCKS, 0.85f, 1.05f);
+                       net.minecraft.core.particles.SimpleParticleType particle, float pitch) {
+        level.playSound(null, pos, sound, SoundSource.BLOCKS, 0.85F, pitch);
         if (level instanceof ServerLevel sl) {
-            sl.sendParticles(particle, pos.getX() + 0.5, pos.getY() + 1.05, pos.getZ() + 0.5, 10, 0.25, 0.15, 0.25, 0.04);
+            sl.sendParticles(particle, pos.getX() + 0.5, pos.getY() + 1.05, pos.getZ() + 0.5, 10, 0.22, 0.14, 0.22, 0.04);
         }
     }
 }
