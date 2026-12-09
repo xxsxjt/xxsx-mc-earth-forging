@@ -1,14 +1,29 @@
 {
   "discipline": "earth_forging:frg",
-  "tier": 3,
+  "tier": 4,
   "gate": "soft",
-  "requires": [{ "all": "earth_forging:frg/fluid_quenching" }],
+  "requires": [
+    {
+      "all": "earth_forging:frg/fluid_quenching"
+    }
+  ],
   "item_requires": [],
-  "unlocks": [{ "ability": "earth_forging:tempering_polishing" }],
-  "literature": ["notes"],
+  "unlocks": [
+    {
+      "ability": "earth_forging:tempering_polishing"
+    }
+  ],
+  "literature": [
+    "notes"
+  ],
   "teachers": [],
   "research": {
-    "items": [{ "ingredient": "earth_forging:whetstone", "count": 1 }],
+    "items": [
+      {
+        "ingredient": "earth_forging:whetstone",
+        "count": 1
+      }
+    ],
     "ticks": 1200
   },
   "fail_codes": [],
