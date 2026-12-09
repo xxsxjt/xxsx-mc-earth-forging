@@ -8,6 +8,7 @@ import com.xxsx.earth.forging.ForgeHearthBlock;
 import com.xxsx.earth.forging.ForgingBlockEntities;
 import com.xxsx.earth.forging.ForgingBlockEntities.AbstractWorkshopStationBlockEntity;
 import com.xxsx.earth.forging.QuenchTroughBlock;
+import com.xxsx.earth.forging.WorkshopBlocks;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
@@ -99,13 +100,13 @@ public final class ForgingWorkshopBlockEntityRenderer<T extends AbstractWorkshop
             state.facing = bs.hasProperty(ForgeHearthBlock.FACING) ? bs.getValue(ForgeHearthBlock.FACING) : Direction.NORTH;
         } else if (be instanceof ForgingBlockEntities.SmithingAnvilStationBlockEntity) {
             state.kind = StationKind.ANVIL;
-            state.facing = Direction.NORTH;
+            state.facing = bs.hasProperty(WorkshopBlocks.SmithingAnvilStationBlock.FACING) ? bs.getValue(WorkshopBlocks.SmithingAnvilStationBlock.FACING) : Direction.NORTH;
         } else if (be instanceof ForgingBlockEntities.QuenchTroughBlockEntity) {
             state.kind = StationKind.TROUGH;
             state.facing = bs.hasProperty(QuenchTroughBlock.FACING) ? bs.getValue(QuenchTroughBlock.FACING) : Direction.NORTH;
         } else {
             state.kind = StationKind.GRINDSTONE;
-            state.facing = Direction.NORTH;
+            state.facing = bs.hasProperty(WorkshopBlocks.GrindstoneWheelBlock.FACING) ? bs.getValue(WorkshopBlocks.GrindstoneWheelBlock.FACING) : Direction.NORTH;
         }
 
         long gameTime = be.getLevel() != null ? be.getLevel().getGameTime() : 0L;
@@ -143,10 +144,10 @@ public final class ForgingWorkshopBlockEntityRenderer<T extends AbstractWorkshop
             poseStack.pushPose();
             if (state.primaryIsCrucible) {
                 float pulse = 0.56F + Mth.sin(state.animTime * 0.14F) * 0.015F * (state.progressRatio > 0 ? 1.0F : 0.0F);
-                poseStack.translate(0.0F, 1.18F, 0.0F);
+                poseStack.translate(0.0F, 1.00F, 0.0F);
                 poseStack.scale(pulse, pulse, pulse);
             } else {
-                poseStack.translate(0.0F, 1.03F, 0.0F);
+                poseStack.translate(0.0F, 0.85F, 0.0F);
                 poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
                 poseStack.mulPose(Axis.ZP.rotationDegrees(22.0F));
                 poseStack.scale(0.60F, 0.60F, 0.60F);
@@ -156,7 +157,7 @@ public final class ForgingWorkshopBlockEntityRenderer<T extends AbstractWorkshop
 
             if (state.workpieceTempK >= 850 || (state.primaryIsCrucible && state.progressRatio > 0.05F)) {
                 float glowRadius = state.primaryIsCrucible ? (0.24F + 0.10F * state.progressRatio) : 0.30F;
-                submitThermalGlow(poseStack, collector, 1.015F, glowRadius, state.workpieceTempK, state.animTime);
+                submitThermalGlow(poseStack, collector, 0.835F, glowRadius, state.workpieceTempK, state.animTime);
             }
         }
         if (!state.secondaryItem.isEmpty()) {
@@ -171,7 +172,7 @@ public final class ForgingWorkshopBlockEntityRenderer<T extends AbstractWorkshop
     private void submitAnvil(WorkshopRenderState state, PoseStack poseStack, SubmitNodeCollector collector, int light) {
         if (!state.primaryItem.isEmpty()) {
             poseStack.pushPose();
-            poseStack.translate(0.0F, 1.025F, 0.0F);
+            poseStack.translate(0.0F, 0.99F, 0.0F);
             poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
             poseStack.mulPose(Axis.ZP.rotationDegrees(state.progressRatio * 18.0F));
             poseStack.scale(0.64F, 0.64F, 0.64F);
@@ -179,7 +180,7 @@ public final class ForgingWorkshopBlockEntityRenderer<T extends AbstractWorkshop
             poseStack.popPose();
 
             if (state.workpieceTempK >= 850) {
-                submitThermalGlow(poseStack, collector, 1.01F, 0.28F, state.workpieceTempK, state.animTime);
+                submitThermalGlow(poseStack, collector, 0.975F, 0.28F, state.workpieceTempK, state.animTime);
             }
         }
         if (!state.secondaryItem.isEmpty()) {
@@ -194,7 +195,7 @@ public final class ForgingWorkshopBlockEntityRenderer<T extends AbstractWorkshop
 
     private void submitTrough(WorkshopRenderState state, PoseStack poseStack, SubmitNodeCollector collector, int light) {
         if (!state.primaryItem.isEmpty()) {
-            float y = state.quenchComplete ? 0.84F : (0.72F + Mth.sin(state.animTime * 0.35F) * 0.015F);
+            float y = state.quenchComplete ? 0.80F : (0.68F + Mth.sin(state.animTime * 0.35F) * 0.015F);
             poseStack.pushPose();
             poseStack.translate(0.0F, y, 0.0F);
             poseStack.mulPose(Axis.ZP.rotationDegrees(135.0F));
@@ -209,7 +210,7 @@ public final class ForgingWorkshopBlockEntityRenderer<T extends AbstractWorkshop
         if (!state.primaryItem.isEmpty()) {
             float wobble = Mth.sin(state.animTime * 0.2F) * 0.01F;
             poseStack.pushPose();
-            poseStack.translate(0.04F, 0.98F + wobble, 0.06F);
+            poseStack.translate(0.0F, 1.02F + wobble, 0.0F);
             poseStack.mulPose(Axis.XP.rotationDegrees(24.0F));
             poseStack.mulPose(Axis.ZP.rotationDegrees(32.0F - state.progressRatio * 12.0F));
             poseStack.scale(0.60F, 0.60F, 0.60F);

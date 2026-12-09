@@ -27,7 +27,16 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
  * Physical in-world workshop stations for Earth: Forging v0.5.0:
@@ -51,12 +60,45 @@ public final class WorkshopBlocks {
     }
 
     public static final class BellowsBlock extends Block {
-        public BellowsBlock(Properties props) { super(props); }
+        public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
+        private static final VoxelShape SHAPE = Block.box(1.5D, 0.0D, 0.0D, 14.5D, 13.0D, 16.0D);
+
+        public BellowsBlock(Properties props) {
+            super(props);
+            this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH));
+        }
+
+        @Override
+        protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+            builder.add(FACING);
+        }
+
+        @Override
+        public BlockState getStateForPlacement(BlockPlaceContext context) {
+            return this.defaultBlockState().setValue(FACING, context.getHorizontalDirection());
+        }
+
+        @Override
+        protected BlockState rotate(BlockState state, Rotation rotation) {
+            return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+        }
+
+        @Override
+        protected BlockState mirror(BlockState state, Mirror mirror) {
+            return state.rotate(mirror.getRotation(state.getValue(FACING)));
+        }
+
+        @Override
+        protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+            return SHAPE;
+        }
 
         @Override
         protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
             if (level.isClientSide()) return InteractionResult.SUCCESS;
-            for (Direction dir : Direction.Plane.HORIZONTAL) {
+            Direction preferred = state.getValue(FACING);
+            Direction[] order = new Direction[]{preferred, preferred.getClockWise(), preferred.getCounterClockWise(), preferred.getOpposite()};
+            for (Direction dir : order) {
                 BlockPos adj = pos.relative(dir);
                 BlockState adjState = level.getBlockState(adj);
                 if (adjState.is(EarthForging.FORGE_HEARTH.get())) {
@@ -69,8 +111,13 @@ public final class WorkshopBlocks {
                     level.setBlock(adj, adjState.setValue(ForgeHearthBlock.HEAT_LEVEL, next), Block.UPDATE_ALL);
                     if (level.getBlockEntity(adj) instanceof ForgingBlockEntities.ForgeHearthBlockEntity hbe) {
                         hbe.consumeFuelTicks(BELLOWS_FUEL_DRAIN_TICKS);
+                        hbe.boostWorkpieceTemp(150);
                     }
-                    playFx(level, adj, SoundEvents.BREEZE_IDLE_AIR, ParticleTypes.FLAME, 1.0F);
+                    playFx(level, adj, SoundEvents.BREEZE_IDLE_AIR, ParticleTypes.FLAME, 0.92F + next * 0.08F);
+                    if (level instanceof ServerLevel sl) {
+                        sl.sendParticles(ParticleTypes.LAVA, adj.getX() + 0.5, adj.getY() + 0.95, adj.getZ() + 0.5, 6, 0.25, 0.15, 0.25, 0.05);
+                        sl.sendParticles(ParticleTypes.CLOUD, pos.getX() + 0.5 + dir.getStepX() * 0.45, pos.getY() + 0.4, pos.getZ() + 0.5 + dir.getStepZ() * 0.45, 5, 0.08, 0.06, 0.08, 0.03);
+                    }
                     player.sendOverlayMessage(Component.translatable("message.earth_forging.bellows_stoked",
                             next, ForgingDisciplineMath.hearthTemperatureK(next)));
                     return InteractionResult.SUCCESS;
@@ -82,7 +129,38 @@ public final class WorkshopBlocks {
     }
 
     public static final class SmithingAnvilStationBlock extends Block implements EntityBlock {
-        public SmithingAnvilStationBlock(Properties props) { super(props); }
+        public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
+        private static final VoxelShape SHAPE = Block.box(0.5D, 0.0D, 2.0D, 15.5D, 15.5D, 14.0D);
+
+        public SmithingAnvilStationBlock(Properties props) {
+            super(props);
+            this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH));
+        }
+
+        @Override
+        protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+            builder.add(FACING);
+        }
+
+        @Override
+        public BlockState getStateForPlacement(BlockPlaceContext context) {
+            return this.defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+        }
+
+        @Override
+        protected BlockState rotate(BlockState state, Rotation rotation) {
+            return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+        }
+
+        @Override
+        protected BlockState mirror(BlockState state, Mirror mirror) {
+            return state.rotate(mirror.getRotation(state.getValue(FACING)));
+        }
+
+        @Override
+        protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+            return SHAPE;
+        }
 
         @Override
         public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
@@ -151,7 +229,7 @@ public final class WorkshopBlocks {
 
             // 4. Mount Counterweight Pommel onto a quenched Damascus weapon on the anvil
             if (stack.is(EarthForging.MASTERWORK_POMMEL.get())
-                    && (workpiece.is(EarthForging.DAMASCUS_LONGSWORD.get()) || workpiece.is(EarthForging.DAMASCUS_WAR_PICK.get()))
+                    && workpiece.isDamageableItem()
                     && !abe.hasPommelOverlay()) {
                 ForgingState fs = workpiece.get(EarthCoreComponents.FORGING_STATE.get());
                 if (fs == null || !fs.quenched()) {
@@ -206,7 +284,7 @@ public final class WorkshopBlocks {
 
             // Case A: Riveting mounted Counterweight Pommel (2 strikes, quenched blade)
             if (abe.hasPommelOverlay()
-                    && (workpiece.is(EarthForging.DAMASCUS_LONGSWORD.get()) || workpiece.is(EarthForging.DAMASCUS_WAR_PICK.get()))) {
+                    && workpiece.isDamageableItem()) {
                 if (!fs.quenched()) {
                     player.sendOverlayMessage(Component.translatable("message.earth_forging.anvil_pommel_need_quench"));
                     return InteractionResult.CONSUME;
@@ -380,7 +458,38 @@ public final class WorkshopBlocks {
     }
 
     public static final class GrindstoneWheelBlock extends Block implements EntityBlock {
-        public GrindstoneWheelBlock(Properties props) { super(props); }
+        public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
+        private static final VoxelShape SHAPE = Block.box(1.5D, 0.0D, 1.5D, 14.5D, 15.8D, 14.5D);
+
+        public GrindstoneWheelBlock(Properties props) {
+            super(props);
+            this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH));
+        }
+
+        @Override
+        protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+            builder.add(FACING);
+        }
+
+        @Override
+        public BlockState getStateForPlacement(BlockPlaceContext context) {
+            return this.defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+        }
+
+        @Override
+        protected BlockState rotate(BlockState state, Rotation rotation) {
+            return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+        }
+
+        @Override
+        protected BlockState mirror(BlockState state, Mirror mirror) {
+            return state.rotate(mirror.getRotation(state.getValue(FACING)));
+        }
+
+        @Override
+        protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+            return SHAPE;
+        }
 
         @Override
         public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {

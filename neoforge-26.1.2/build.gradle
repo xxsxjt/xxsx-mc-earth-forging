@@ -3,7 +3,7 @@ plugins {
     id 'net.neoforged.moddev' version '2.0.148'
 }
 
-version = '0.5.1'
+version = '0.6.0'
 group = 'com.xxsx.earth.forging'
 base.archivesName = 'earth-forging-neoforge-26.1.2'
 

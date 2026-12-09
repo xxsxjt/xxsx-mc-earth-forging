@@ -38,7 +38,11 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
  * Physical Quench Trough workstation (Earth: Forging v0.5.0):
@@ -93,6 +97,34 @@ public final class QuenchTroughBlock extends HorizontalDirectionalBlock implemen
     @Override
     protected MapCodec<? extends HorizontalDirectionalBlock> codec() {
         return CODEC;
+    }
+
+    private static final VoxelShape SHAPE = Block.box(1.0D, 0.0D, 1.0D, 15.0D, 14.0D, 15.0D);
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return SHAPE;
+    }
+
+    @Override
+    public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
+        Medium m = state.getValue(MEDIUM);
+        if (m == Medium.EMPTY) {
+            return;
+        }
+        double x = pos.getX() + 0.25D + random.nextDouble() * 0.5D;
+        double y = pos.getY() + 0.74D;
+        double z = pos.getZ() + 0.25D + random.nextDouble() * 0.5D;
+        if (m == Medium.LAVA) {
+            if (random.nextFloat() < 0.25F) {
+                level.addParticle(ParticleTypes.LAVA, x, y, z, 0.0D, 0.02D, 0.0D);
+                level.addParticle(ParticleTypes.SMOKE, x, y + 0.05D, z, 0.0D, 0.02D, 0.0D);
+            }
+        } else if (m == Medium.SPIRIT_SPRING || m == Medium.LIQUID_AETHER || m == Medium.HOLY_WATER || m == Medium.RESONANT_FLUX) {
+            if (random.nextFloat() < 0.35F) {
+                level.addParticle(ParticleTypes.ENCHANT, x, y + 0.35D, z, 0.0D, 0.03D, 0.0D);
+            }
+        }
     }
 
     @Override

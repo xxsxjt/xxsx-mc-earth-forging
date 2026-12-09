@@ -18,7 +18,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -65,11 +68,51 @@ public final class ForgingWorldRuntime {
             return;
         }
         ItemStack weapon = attacker.getMainHandItem();
-        if (!weapon.is(EarthForging.DAMASCUS_LONGSWORD.get()) && !weapon.is(EarthForging.DAMASCUS_WAR_PICK.get())) {
+        if (weapon.isEmpty()) {
             return;
         }
+        boolean isDamascusSword = weapon.is(EarthForging.DAMASCUS_LONGSWORD.get());
+        boolean isDamascusPick = weapon.is(EarthForging.DAMASCUS_WAR_PICK.get());
         ForgingState fs = weapon.get(EarthCoreComponents.FORGING_STATE.get());
-        float mult = ForgingDisciplineMath.computeDamascusDamageMultiplier(fs);
+        if (!isDamascusSword && !isDamascusPick && (fs == null || !fs.quenched())) {
+            return;
+        }
+        float mult = (isDamascusSword || isDamascusPick)
+                ? ForgingDisciplineMath.computeDamascusDamageMultiplier(fs)
+                : Math.max(1.0F, Math.min(1.22F, ForgingDisciplineMath.computeDamascusDamageMultiplier(fs)));
+        LivingEntity victim = event.getEntity();
+        if (isDamascusPick && fs != null && fs.quenched()) {
+            int armor = victim.getArmorValue();
+            if (armor > 0) {
+                mult += Math.min(0.20F, armor * 0.01F);
+            }
+        }
+        if (fs != null && fs.quenched()) {
+            String medium = fs.quenchMedium();
+            if ("lava".equals(medium)) {
+                victim.igniteForSeconds(3.0F);
+                if (victim.level() instanceof ServerLevel sl) {
+                    sl.sendParticles(ParticleTypes.FLAME, victim.getX(), victim.getY() + 1.0, victim.getZ(), 8, 0.25, 0.35, 0.25, 0.04);
+                }
+            } else if ("holy_water".equals(medium) && victim.is(EntityTypeTags.UNDEAD)) {
+                mult += 0.22F;
+                if (victim.level() instanceof ServerLevel sl) {
+                    sl.sendParticles(ParticleTypes.ENCHANT, victim.getX(), victim.getY() + 1.0, victim.getZ(), 12, 0.3, 0.4, 0.3, 0.06);
+                }
+            } else if ("spirit_spring".equals(medium) || "liquid_aether".equals(medium) || "resonant_flux".equals(medium)) {
+                victim.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 50, 0));
+                if (victim.level() instanceof ServerLevel sl) {
+                    sl.sendParticles(ParticleTypes.END_ROD, victim.getX(), victim.getY() + 1.0, victim.getZ(), 7, 0.25, 0.35, 0.25, 0.03);
+                }
+            }
+            if (fs.structuralStress() <= 35 && fs.foldingCount() >= 4 && victim.level() instanceof ServerLevel sl) {
+                sl.sendParticles(ParticleTypes.CRIT, victim.getX(), victim.getY() + 1.0, victim.getZ(), 6, 0.2, 0.25, 0.2, 0.06);
+                sl.playSound(null, victim.blockPosition(), SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.22F, 1.85F);
+                if (isDamascusSword) {
+                    victim.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 0));
+                }
+            }
+        }
         if (Math.abs(mult - 1.0F) > 0.001F) {
             event.setAmount(event.getAmount() * mult);
         }

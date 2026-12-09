@@ -1,7 +1,19 @@
 {
   "variants": {
-    "": {
+    "facing=north": {
       "model": "earth_forging:block/bellows_block"
+    },
+    "facing=east": {
+      "model": "earth_forging:block/bellows_block",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "earth_forging:block/bellows_block",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "earth_forging:block/bellows_block",
+      "y": 270
     }
   }
 }

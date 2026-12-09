@@ -60,9 +60,9 @@ class ForgingStage10PhysicalLoopTest {
         assertFalse(Files.exists(res.resolve("data/earth_forging/recipe/damascus_sword.json")));
         assertFalse(Files.exists(res.resolve("data/earth_forging/recipe/damascus_war_pick.json")));
 
-        assertEquals("0.5.1", EarthForging.VERSION);
+        assertEquals("0.6.0", EarthForging.VERSION);
         String modsToml = Files.readString(res.resolve("META-INF/neoforge.mods.toml"));
-        assertTrue(modsToml.contains("version = \"0.5.1\""));
+        assertTrue(modsToml.contains("version = \"0.6.0\""));
 
         String mainSrc = Files.readString(Path.of("src/main/java/com/xxsx/earth/forging/EarthForging.java"));
         assertTrue(mainSrc.contains("ForgingBlockEntities.BLOCK_ENTITY_TYPES.register(modEventBus)"),
@@ -73,5 +73,19 @@ class ForgingStage10PhysicalLoopTest {
         assertTrue(Files.exists(Path.of("src/main/java/com/xxsx/earth/forging/client/ForgingWorkshopBlockEntityRenderer.java")));
         assertTrue(Files.exists(Path.of("src/main/java/com/xxsx/earth/forging/integration/jei/ForgingJeiPlugin.java")));
         assertTrue(Files.exists(Path.of("src/main/java/com/xxsx/earth/forging/integration/jei/ForgingProcessJeiCategory.java")));
+    }
+
+    @Test
+    void allBlockModelsAreSculpted3D() throws Exception {
+        Path modelDir = Path.of("src/main/resources/assets/earth_forging/models/block");
+        try (var stream = Files.list(modelDir)) {
+            var files = stream.filter(p -> p.toString().endsWith(".json")).toList();
+            assertFalse(files.isEmpty());
+            for (Path f : files) {
+                String json = Files.readString(f);
+                assertFalse(json.contains("minecraft:block/cube_all"), "Flat cube_all forbidden: " + f.getFileName());
+                assertTrue(json.contains("\"elements\""), "Block model must define 3D elements: " + f.getFileName());
+            }
+        }
     }
 }

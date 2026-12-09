@@ -26,7 +26,7 @@ import org.slf4j.LoggerFactory;
 @Mod(EarthForging.MODID)
 public final class EarthForging {
     public static final String MODID = "earth_forging";
-    public static final String VERSION = "0.5.1";
+    public static final String VERSION = "0.6.0";
     public static final Logger LOGGER = LoggerFactory.getLogger(MODID);
 
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MODID);
@@ -39,7 +39,7 @@ public final class EarthForging {
                     props -> props.mapColor(MapColor.DEEPSLATE)
                             .strength(3.5F, 6.0F)
                             .requiresCorrectToolForDrops()
-                            .sound(SoundType.STONE)
+                            .sound(SoundType.STONE).noOcclusion()
                             .lightLevel(st -> ForgingDisciplineMath.hearthLightEmission(st.getValue(ForgeHearthBlock.HEAT_LEVEL))));
     public static final DeferredItem<BlockItem> FORGE_HEARTH_ITEM = ITEMS.registerSimpleBlockItem(FORGE_HEARTH);
 
@@ -48,23 +48,23 @@ public final class EarthForging {
                     props -> props.mapColor(MapColor.STONE)
                             .strength(3.0F, 6.0F)
                             .requiresCorrectToolForDrops()
-                            .sound(SoundType.METAL)
+                            .sound(SoundType.METAL).noOcclusion()
                             .lightLevel(st -> st.getValue(QuenchTroughBlock.MEDIUM) == QuenchTroughBlock.Medium.LAVA ? 14 : 0));
     public static final DeferredItem<BlockItem> QUENCH_TROUGH_ITEM = ITEMS.registerSimpleBlockItem(QUENCH_TROUGH);
 
     public static final DeferredBlock<WorkshopBlocks.BellowsBlock> BELLOWS_BLOCK =
             BLOCKS.registerBlock("bellows_block", WorkshopBlocks.BellowsBlock::new,
-                    props -> props.mapColor(MapColor.WOOD).strength(2.5F, 5.0F).sound(SoundType.WOOD).requiresCorrectToolForDrops());
+                    props -> props.mapColor(MapColor.WOOD).strength(2.5F, 5.0F).sound(SoundType.WOOD).requiresCorrectToolForDrops().noOcclusion());
     public static final DeferredItem<BlockItem> BELLOWS_BLOCK_ITEM = ITEMS.registerSimpleBlockItem(BELLOWS_BLOCK);
 
     public static final DeferredBlock<WorkshopBlocks.SmithingAnvilStationBlock> SMITHING_ANVIL_STATION =
             BLOCKS.registerBlock("smithing_anvil_station", WorkshopBlocks.SmithingAnvilStationBlock::new,
-                    props -> props.mapColor(MapColor.METAL).strength(5.0F, 12.0F).sound(SoundType.ANVIL).requiresCorrectToolForDrops());
+                    props -> props.mapColor(MapColor.METAL).strength(5.0F, 12.0F).sound(SoundType.ANVIL).requiresCorrectToolForDrops().noOcclusion());
     public static final DeferredItem<BlockItem> SMITHING_ANVIL_STATION_ITEM = ITEMS.registerSimpleBlockItem(SMITHING_ANVIL_STATION);
 
     public static final DeferredBlock<WorkshopBlocks.GrindstoneWheelBlock> GRINDSTONE_WHEEL =
             BLOCKS.registerBlock("grindstone_wheel", WorkshopBlocks.GrindstoneWheelBlock::new,
-                    props -> props.mapColor(MapColor.STONE).strength(3.2F, 6.0F).sound(SoundType.STONE).requiresCorrectToolForDrops());
+                    props -> props.mapColor(MapColor.STONE).strength(3.2F, 6.0F).sound(SoundType.STONE).requiresCorrectToolForDrops().noOcclusion());
     public static final DeferredItem<BlockItem> GRINDSTONE_WHEEL_ITEM = ITEMS.registerSimpleBlockItem(GRINDSTONE_WHEEL);
 
     public static final DeferredItem<ForgingItems.ForgingHammerItem> FORGING_HAMMER =

@@ -173,6 +173,24 @@ public final class ForgingBlockEntities {
         public int fuelTicks() { return fuelTicks; }
         public int smeltTicks() { return smeltTicks; }
 
+        public void boostWorkpieceTemp(int deltaK) {
+            ItemStack wp = items.get(0);
+            if (wp.isEmpty() || wp.is(EarthForging.CRUCIBLE_POT.get())) {
+                return;
+            }
+            ForgingState fs = wp.get(EarthCoreComponents.FORGING_STATE.get());
+            if (fs == null) {
+                fs = initialStateFor(wp);
+            }
+            int boosted = Math.min(1650, fs.temperatureK() + Math.max(0, deltaK));
+            wp.set(EarthCoreComponents.FORGING_STATE.get(), new ForgingState(
+                    fs.alloyPermille(), boosted,
+                    fs.spineStrikes(), fs.edgeStrikes(), fs.tipStrikes(),
+                    fs.quenched(), fs.quenchMedium(), fs.quenchSpiritPpm(),
+                    fs.tempered(), fs.temperCycles(), fs.structuralStress(), fs.foldingCount()));
+            syncToClient();
+        }
+
         public void consumeFuelTicks(int ticks) {
             this.fuelTicks = Math.max(0, this.fuelTicks - Math.max(0, ticks));
             setChanged();

@@ -1,13 +1,139 @@
 {
   "variants": {
-    "medium=empty":         { "model": "earth_forging:block/quench_trough_empty" },
-    "medium=water":         { "model": "earth_forging:block/quench_trough_water" },
-    "medium=brine":         { "model": "earth_forging:block/quench_trough_water" },
-    "medium=oil":           { "model": "earth_forging:block/quench_trough_oil" },
-    "medium=lava":          { "model": "earth_forging:block/quench_trough_lava" },
-    "medium=spirit_spring": { "model": "earth_forging:block/quench_trough_arcane" },
-    "medium=liquid_aether": { "model": "earth_forging:block/quench_trough_arcane" },
-    "medium=holy_water":    { "model": "earth_forging:block/quench_trough_arcane" },
-    "medium=resonant_flux": { "model": "earth_forging:block/quench_trough_arcane" }
+    "facing=north,medium=empty": {
+      "model": "earth_forging:block/quench_trough_empty"
+    },
+    "facing=north,medium=water": {
+      "model": "earth_forging:block/quench_trough_water"
+    },
+    "facing=north,medium=brine": {
+      "model": "earth_forging:block/quench_trough_water"
+    },
+    "facing=north,medium=oil": {
+      "model": "earth_forging:block/quench_trough_oil"
+    },
+    "facing=north,medium=lava": {
+      "model": "earth_forging:block/quench_trough_lava"
+    },
+    "facing=north,medium=spirit_spring": {
+      "model": "earth_forging:block/quench_trough_arcane"
+    },
+    "facing=north,medium=liquid_aether": {
+      "model": "earth_forging:block/quench_trough_arcane"
+    },
+    "facing=north,medium=holy_water": {
+      "model": "earth_forging:block/quench_trough_arcane"
+    },
+    "facing=north,medium=resonant_flux": {
+      "model": "earth_forging:block/quench_trough_arcane"
+    },
+    "facing=east,medium=empty": {
+      "model": "earth_forging:block/quench_trough_empty",
+      "y": 90
+    },
+    "facing=east,medium=water": {
+      "model": "earth_forging:block/quench_trough_water",
+      "y": 90
+    },
+    "facing=east,medium=brine": {
+      "model": "earth_forging:block/quench_trough_water",
+      "y": 90
+    },
+    "facing=east,medium=oil": {
+      "model": "earth_forging:block/quench_trough_oil",
+      "y": 90
+    },
+    "facing=east,medium=lava": {
+      "model": "earth_forging:block/quench_trough_lava",
+      "y": 90
+    },
+    "facing=east,medium=spirit_spring": {
+      "model": "earth_forging:block/quench_trough_arcane",
+      "y": 90
+    },
+    "facing=east,medium=liquid_aether": {
+      "model": "earth_forging:block/quench_trough_arcane",
+      "y": 90
+    },
+    "facing=east,medium=holy_water": {
+      "model": "earth_forging:block/quench_trough_arcane",
+      "y": 90
+    },
+    "facing=east,medium=resonant_flux": {
+      "model": "earth_forging:block/quench_trough_arcane",
+      "y": 90
+    },
+    "facing=south,medium=empty": {
+      "model": "earth_forging:block/quench_trough_empty",
+      "y": 180
+    },
+    "facing=south,medium=water": {
+      "model": "earth_forging:block/quench_trough_water",
+      "y": 180
+    },
+    "facing=south,medium=brine": {
+      "model": "earth_forging:block/quench_trough_water",
+      "y": 180
+    },
+    "facing=south,medium=oil": {
+      "model": "earth_forging:block/quench_trough_oil",
+      "y": 180
+    },
+    "facing=south,medium=lava": {
+      "model": "earth_forging:block/quench_trough_lava",
+      "y": 180
+    },
+    "facing=south,medium=spirit_spring": {
+      "model": "earth_forging:block/quench_trough_arcane",
+      "y": 180
+    },
+    "facing=south,medium=liquid_aether": {
+      "model": "earth_forging:block/quench_trough_arcane",
+      "y": 180
+    },
+    "facing=south,medium=holy_water": {
+      "model": "earth_forging:block/quench_trough_arcane",
+      "y": 180
+    },
+    "facing=south,medium=resonant_flux": {
+      "model": "earth_forging:block/quench_trough_arcane",
+      "y": 180
+    },
+    "facing=west,medium=empty": {
+      "model": "earth_forging:block/quench_trough_empty",
+      "y": 270
+    },
+    "facing=west,medium=water": {
+      "model": "earth_forging:block/quench_trough_water",
+      "y": 270
+    },
+    "facing=west,medium=brine": {
+      "model": "earth_forging:block/quench_trough_water",
+      "y": 270
+    },
+    "facing=west,medium=oil": {
+      "model": "earth_forging:block/quench_trough_oil",
+      "y": 270
+    },
+    "facing=west,medium=lava": {
+      "model": "earth_forging:block/quench_trough_lava",
+      "y": 270
+    },
+    "facing=west,medium=spirit_spring": {
+      "model": "earth_forging:block/quench_trough_arcane",
+      "y": 270
+    },
+    "facing=west,medium=liquid_aether": {
+      "model": "earth_forging:block/quench_trough_arcane",
+      "y": 270
+    },
+    "facing=west,medium=holy_water": {
+      "model": "earth_forging:block/quench_trough_arcane",
+      "y": 270
+    },
+    "facing=west,medium=resonant_flux": {
+      "model": "earth_forging:block/quench_trough_arcane",
+      "y": 270
+    }
   }
 }

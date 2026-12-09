@@ -1,7 +1,19 @@
 {
   "variants": {
-    "": {
+    "facing=north": {
       "model": "earth_forging:block/smithing_anvil_station"
+    },
+    "facing=east": {
+      "model": "earth_forging:block/smithing_anvil_station",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "earth_forging:block/smithing_anvil_station",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "earth_forging:block/smithing_anvil_station",
+      "y": 270
     }
   }
 }
