@@ -1,0 +1,27 @@
+{
+  "display": {
+    "icon": {
+      "id": "earth_forging:smithing_anvil_station"
+    },
+    "title": {
+      "translate": "advancement.earth_forging.anvil_master.title"
+    },
+    "description": {
+      "translate": "advancement.earth_forging.anvil_master.desc"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "earth_forging:smithing_anvil_station"
+          }
+        ]
+      }
+    }
+  },
+  "parent": "earth_forging:forging/forge_hearth"
+}

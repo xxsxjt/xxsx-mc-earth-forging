@@ -1,0 +1,27 @@
+{
+  "display": {
+    "icon": {
+      "id": "earth_forging:damascus_longsword"
+    },
+    "title": {
+      "translate": "advancement.earth_forging.damascus_blade.title"
+    },
+    "description": {
+      "translate": "advancement.earth_forging.damascus_blade.desc"
+    },
+    "frame": "challenge"
+  },
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "earth_forging:damascus_longsword"
+          }
+        ]
+      }
+    }
+  },
+  "parent": "earth_forging:forging/quench_alchemist"
+}

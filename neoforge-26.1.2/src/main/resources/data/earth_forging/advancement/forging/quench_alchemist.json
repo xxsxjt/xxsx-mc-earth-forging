@@ -1,0 +1,27 @@
+{
+  "display": {
+    "icon": {
+      "id": "earth_forging:quench_trough"
+    },
+    "title": {
+      "translate": "advancement.earth_forging.quench_alchemist.title"
+    },
+    "description": {
+      "translate": "advancement.earth_forging.quench_alchemist.desc"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "earth_forging:quench_trough"
+          }
+        ]
+      }
+    }
+  },
+  "parent": "earth_forging:forging/anvil_master"
+}

@@ -33,6 +33,7 @@ import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -125,6 +126,24 @@ public final class WorkshopBlocks {
             }
             player.sendOverlayMessage(Component.translatable("message.earth_forging.bellows_no_hearth"));
             return InteractionResult.CONSUME;
+        }
+
+        @Override
+        protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighborBlock,
+                                       Orientation orientation, boolean movedByPiston) {
+            super.neighborChanged(state, level, pos, neighborBlock, orientation, movedByPiston);
+            if (!level.isClientSide() && level instanceof ServerLevel sl && level.hasNeighborSignal(pos)) {
+                Direction dir = state.getValue(FACING);
+                BlockPos target = pos.relative(dir);
+                BlockState targetState = sl.getBlockState(target);
+                if (targetState.getBlock() instanceof ForgeHearthBlock) {
+                    if (sl.getBlockEntity(target) instanceof ForgingBlockEntities.ForgeHearthBlockEntity hbe) {
+                        hbe.boostWorkpieceTemp(150);
+                    }
+                    sl.playSound(null, pos, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 0.55F, 1.35F);
+                    sl.sendParticles(ParticleTypes.FLAME, target.getX() + 0.5D, target.getY() + 0.92D, target.getZ() + 0.5D, 10, 0.2D, 0.12D, 0.2D, 0.04D);
+                }
+            }
         }
     }
 
@@ -327,8 +346,14 @@ public final class WorkshopBlocks {
                     return InteractionResult.CONSUME;
                 }
                 damageTool(player, hand, hammer);
-                int nextHit = abe.hammerHits() + 1;
+                boolean sweetSpot = fs.temperatureK() >= 1120 && fs.temperatureK() <= 1420;
+                int nextHit = abe.hammerHits() + (sweetSpot ? 2 : 1);
                 int target = ForgingDisciplineMath.ANVIL_FOLD_HITS_REQUIRED;
+                if (sweetSpot) {
+                    sl.playSound(null, pos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.45F, 1.45F);
+                    sl.sendParticles(ParticleTypes.FLAME, pos.getX() + 0.5D, pos.getY() + 1.05D, pos.getZ() + 0.5D, 12, 0.22D, 0.12D, 0.22D, 0.06D);
+                    player.sendOverlayMessage(Component.translatable("message.earth_forging.anvil_sweet_spot", fs.temperatureK()));
+                }
                 int cooledTemp = Math.max(293, fs.temperatureK() - ForgingDisciplineMath.ANVIL_TEMP_LOSS_PER_HIT_K);
                 playFx(sl, pos, SoundEvents.ANVIL_USE, ParticleTypes.LAVA, 0.9F + nextHit * 0.08F);
                 if (nextHit >= target) {

@@ -1,0 +1,27 @@
+{
+  "display": {
+    "icon": {
+      "id": "earth_forging:forge_hearth"
+    },
+    "title": {
+      "translate": "advancement.earth_forging.forge_hearth.title"
+    },
+    "description": {
+      "translate": "advancement.earth_forging.forge_hearth.desc"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "earth_forging:forge_hearth"
+          }
+        ]
+      }
+    }
+  },
+  "parent": "earth_forging:forging/root"
+}

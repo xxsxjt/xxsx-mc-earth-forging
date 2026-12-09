@@ -1,0 +1,27 @@
+{
+  "display": {
+    "icon": {
+      "id": "earth_forging:bellows_block"
+    },
+    "title": {
+      "translate": "advancement.earth_forging.bellows_blast.title"
+    },
+    "description": {
+      "translate": "advancement.earth_forging.bellows_blast.desc"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "earth_forging:bellows_block"
+          }
+        ]
+      }
+    }
+  },
+  "parent": "earth_forging:forging/forge_hearth"
+}

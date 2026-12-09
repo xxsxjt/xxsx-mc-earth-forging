@@ -1,15 +1,71 @@
 package com.xxsx.earth.forging;
 
+import com.xxsx.earth.core.component.EarthCoreComponents;
+import com.xxsx.earth.core.forging.ForgingState;
+import java.util.List;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 /**
- * Workshop tools, crucibles, flux, billets, and pommel components for Earth: Forging.
+ * Active combat & workshop items for Earth: Forging v0.7.0.
  */
 public final class ForgingItems {
     private ForgingItems() {}
 
     public static final class ForgingHammerItem extends Item {
         public ForgingHammerItem(Properties properties) { super(properties); }
+
+        @Override
+        public InteractionResult use(Level level, Player player, InteractionHand hand) {
+            ItemStack stack = player.getItemInHand(hand);
+            if (!player.isShiftKeyDown()) return InteractionResult.PASS;
+            if (!level.isClientSide() && level instanceof ServerLevel sl) {
+                AABB area = player.getBoundingBox().inflate(4.5D);
+                int healedGolems = 0;
+                for (IronGolem golem : sl.getEntitiesOfClass(IronGolem.class, area)) {
+                    if (golem.getHealth() < golem.getMaxHealth()) {
+                        golem.heal(15.0F);
+                        sl.sendParticles(ParticleTypes.HEART, golem.getX(), golem.getY() + 1.5D, golem.getZ(), 6, 0.4D, 0.4D, 0.4D, 0.02D);
+                        healedGolems++;
+                    }
+                }
+                int knocked = 0;
+                for (Monster mob : sl.getEntitiesOfClass(Monster.class, area)) {
+                    Vec3 push = mob.position().subtract(player.position()).normalize();
+                    mob.push(push.x * 1.15D, 0.42D, push.z * 1.15D);
+                    mob.hurtServer(sl, level.damageSources().playerAttack(player), 4.0F);
+                    mob.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 60, 1));
+                    knocked++;
+                }
+                if (healedGolems > 0 || knocked > 0) {
+                    sl.playSound(null, player.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.85F, 1.05F);
+                    sl.sendParticles(ParticleTypes.CRIT, player.getX(), player.getY() + 0.5D, player.getZ(), 20, 1.8D, 0.3D, 1.8D, 0.1D);
+                    if (stack.isDamageableItem() && !player.getAbilities().instabuild) {
+                        stack.hurtAndBreak(2, player, hand);
+                    }
+                    player.getCooldowns().addCooldown(stack, 100);
+                    player.sendOverlayMessage(Component.translatable("message.earth_forging.hammer_resonance", healedGolems, knocked));
+                    return InteractionResult.SUCCESS;
+                }
+            }
+            return InteractionResult.PASS;
+        }
     }
 
     public static final class SmithingTongsItem extends Item {
@@ -18,24 +74,124 @@ public final class ForgingItems {
 
     public static final class WhetstoneItem extends Item {
         public WhetstoneItem(Properties properties) { super(properties); }
+
+        @Override
+        public InteractionResult use(Level level, Player player, InteractionHand hand) {
+            ItemStack whet = player.getItemInHand(hand);
+            InteractionHand otherHand = hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+            ItemStack target = player.getItemInHand(otherHand);
+            if (target.isEmpty() || !target.isDamageableItem()) return InteractionResult.PASS;
+            if (!level.isClientSide() && level instanceof ServerLevel sl) {
+                boolean repaired = target.getDamageValue() > 0;
+                if (repaired) {
+                    target.setDamageValue(Math.max(0, target.getDamageValue() - 25));
+                }
+                ForgingState fs = target.get(EarthCoreComponents.FORGING_STATE.get());
+                boolean honed = false;
+                if (fs != null && fs.structuralStress() > 0) {
+                    target.set(EarthCoreComponents.FORGING_STATE.get(), new ForgingState(
+                            fs.alloyPermille(), fs.temperatureK(), fs.spineStrikes(), fs.edgeStrikes() + 1, fs.tipStrikes(),
+                            fs.quenched(), fs.quenchMedium(), fs.quenchSpiritPpm(), fs.tempered(), fs.temperCycles(),
+                            Math.max(0, fs.structuralStress() - 25), fs.foldingCount()));
+                    honed = true;
+                }
+                if (repaired || honed) {
+                    sl.playSound(null, player.blockPosition(), SoundEvents.GRINDSTONE_USE, SoundSource.PLAYERS, 0.8F, 1.2F);
+                    sl.sendParticles(ParticleTypes.CRIT, player.getX(), player.getY() + 1.0D, player.getZ(), 10, 0.35D, 0.25D, 0.35D, 0.08D);
+                    if (whet.isDamageableItem() && !player.getAbilities().instabuild) {
+                        whet.hurtAndBreak(1, player, hand);
+                    }
+                    player.getCooldowns().addCooldown(whet, 40);
+                    player.sendOverlayMessage(Component.translatable("message.earth_forging.whetstone_field_hone"));
+                    return InteractionResult.SUCCESS;
+                }
+            }
+            return InteractionResult.PASS;
+        }
+    }
+
+    public static final class DamascusLongswordItem extends Item {
+        public DamascusLongswordItem(Properties properties) { super(properties); }
+
+        @Override
+        public InteractionResult use(Level level, Player player, InteractionHand hand) {
+            ItemStack stack = player.getItemInHand(hand);
+            if (!level.isClientSide() && level instanceof ServerLevel sl) {
+                ForgingState fs = stack.get(EarthCoreComponents.FORGING_STATE.get());
+                float mult = fs != null ? ForgingDisciplineMath.computeDamascusDamageMultiplier(fs) : 1.0F;
+                float dmg = 6.5F * mult;
+                String medium = fs != null && fs.quenched() ? fs.quenchMedium() : "none";
+                AABB sweepBox = player.getBoundingBox().inflate(3.8D, 1.5D, 3.8D);
+                List<LivingEntity> targets = sl.getEntitiesOfClass(LivingEntity.class, sweepBox, e -> e != player && e.isAlive());
+                for (LivingEntity e : targets) {
+                    e.hurtServer(sl, level.damageSources().playerAttack(player), dmg);
+                    Vec3 kb = e.position().subtract(player.position()).normalize();
+                    e.push(kb.x * 0.7D, 0.25D, kb.z * 0.7D);
+                    if ("lava".equals(medium)) e.igniteForSeconds(4);
+                    else if ("spirit_spring".equals(medium) || "liquid_aether".equals(medium)) {
+                        e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 80, 1));
+                    }
+                }
+                player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 35, 0));
+                for (int i = 0; i < 16; i++) {
+                    double ang = (Math.PI * 2.0 * i) / 16.0;
+                    double px = player.getX() + Math.cos(ang) * 2.4D;
+                    double pz = player.getZ() + Math.sin(ang) * 2.4D;
+                    sl.sendParticles(
+                            "lava".equals(medium) ? ParticleTypes.FLAME : ParticleTypes.SWEEP_ATTACK,
+                            px, player.getY() + 1.0D, pz, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+                }
+                sl.playSound(null, player.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.0F, 1.15F);
+                sl.playSound(null, player.blockPosition(), SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.35F, 1.85F);
+                if (!player.getAbilities().instabuild) stack.hurtAndBreak(3, player, hand);
+                player.getCooldowns().addCooldown(stack, 100);
+                player.sendOverlayMessage(Component.translatable("message.earth_forging.sword_whirlwind", targets.size()));
+            }
+            return InteractionResult.SUCCESS;
+        }
+    }
+
+    public static final class DamascusWarPickItem extends Item {
+        public DamascusWarPickItem(Properties properties) { super(properties); }
+
+        @Override
+        public InteractionResult use(Level level, Player player, InteractionHand hand) {
+            ItemStack stack = player.getItemInHand(hand);
+            if (!level.isClientSide() && level instanceof ServerLevel sl) {
+                ForgingState fs = stack.get(EarthCoreComponents.FORGING_STATE.get());
+                float mult = fs != null ? ForgingDisciplineMath.computeDamascusDamageMultiplier(fs) : 1.0F;
+                Vec3 look = player.getLookAngle().normalize();
+                Vec3 center = player.position().add(look.scale(2.8D));
+                AABB box = new AABB(center.x - 2.6, center.y - 1.2, center.z - 2.6, center.x + 2.6, center.y + 2.2, center.z + 2.6);
+                List<LivingEntity> targets = sl.getEntitiesOfClass(LivingEntity.class, box, e -> e != player && e.isAlive());
+                for (LivingEntity e : targets) {
+                    e.hurtServer(sl, level.damageSources().magic(), 5.5F * mult);
+                    e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100, 1));
+                    e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 80, 1));
+                }
+                sl.sendParticles(ParticleTypes.LAVA, center.x, center.y + 0.3D, center.z, 18, 1.3D, 0.25D, 1.3D, 0.08D);
+                sl.sendParticles(ParticleTypes.CRIT, center.x, center.y + 0.5D, center.z, 22, 1.4D, 0.4D, 1.4D, 0.12D);
+                sl.playSound(null, player.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.9F, 0.82F);
+                if (!player.getAbilities().instabuild) stack.hurtAndBreak(4, player, hand);
+                player.getCooldowns().addCooldown(stack, 120);
+                player.sendOverlayMessage(Component.translatable("message.earth_forging.warpick_shatter", targets.size()));
+            }
+            return InteractionResult.SUCCESS;
+        }
     }
 
     public static final class AlloyBilletItem extends Item {
         public AlloyBilletItem(Properties properties) { super(properties); }
     }
-
     public static final class CruciblePotItem extends Item {
         public CruciblePotItem(Properties properties) { super(properties); }
     }
-
     public static final class DamascusBilletItem extends Item {
         public DamascusBilletItem(Properties properties) { super(properties); }
     }
-
     public static final class FluxPowderItem extends Item {
         public FluxPowderItem(Properties properties) { super(properties); }
     }
-
     public static final class MasterworkPommelItem extends Item {
         public MasterworkPommelItem(Properties properties) { super(properties); }
     }

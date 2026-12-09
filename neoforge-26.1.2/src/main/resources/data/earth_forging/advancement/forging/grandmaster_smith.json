@@ -1,0 +1,27 @@
+{
+  "display": {
+    "icon": {
+      "id": "earth_forging:masterwork_pommel"
+    },
+    "title": {
+      "translate": "advancement.earth_forging.grandmaster_smith.title"
+    },
+    "description": {
+      "translate": "advancement.earth_forging.grandmaster_smith.desc"
+    },
+    "frame": "challenge"
+  },
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "earth_forging:masterwork_pommel"
+          }
+        ]
+      }
+    }
+  },
+  "parent": "earth_forging:forging/damascus_blade"
+}

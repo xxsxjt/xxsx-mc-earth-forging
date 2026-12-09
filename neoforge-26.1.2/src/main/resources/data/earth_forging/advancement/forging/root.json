@@ -1,0 +1,29 @@
+{
+  "display": {
+    "icon": {
+      "id": "earth_forging:forging_hammer"
+    },
+    "title": {
+      "translate": "advancement.earth_forging.root.title"
+    },
+    "description": {
+      "translate": "advancement.earth_forging.root.desc"
+    },
+    "frame": "task",
+    "background": "minecraft:block/deepslate_bricks",
+    "show_toast": false,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "earth_forging:forging_hammer"
+          }
+        ]
+      }
+    }
+  }
+}

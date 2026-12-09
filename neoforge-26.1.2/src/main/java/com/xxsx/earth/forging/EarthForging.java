@@ -26,7 +26,7 @@ import org.slf4j.LoggerFactory;
 @Mod(EarthForging.MODID)
 public final class EarthForging {
     public static final String MODID = "earth_forging";
-    public static final String VERSION = "0.6.0";
+    public static final String VERSION = "0.7.0";
     public static final Logger LOGGER = LoggerFactory.getLogger(MODID);
 
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MODID);
@@ -96,11 +96,11 @@ public final class EarthForging {
                     props -> props.stacksTo(64));
 
     public static final DeferredItem<Item> DAMASCUS_LONGSWORD =
-            ITEMS.registerItem("damascus_longsword", Item::new,
+            ITEMS.registerItem("damascus_longsword", ForgingItems.DamascusLongswordItem::new,
                     props -> props.sword(ToolMaterial.DIAMOND, 4.0F, -2.2F).durability(1850));
 
     public static final DeferredItem<Item> DAMASCUS_WAR_PICK =
-            ITEMS.registerItem("damascus_war_pick", Item::new,
+            ITEMS.registerItem("damascus_war_pick", ForgingItems.DamascusWarPickItem::new,
                     props -> props.pickaxe(ToolMaterial.DIAMOND, 2.0F, -2.6F).durability(1850));
 
     public static final DeferredItem<ForgingItems.MasterworkPommelItem> MASTERWORK_POMMEL =
