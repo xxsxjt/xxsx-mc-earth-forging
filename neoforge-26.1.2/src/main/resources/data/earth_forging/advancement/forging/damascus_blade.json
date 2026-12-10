@@ -23,5 +23,8 @@
       }
     }
   },
-  "parent": "earth_forging:forging/quench_alchemist"
+  "parent": "earth_forging:forging/quench_alchemist",
+  "rewards": {
+    "experience": 250
+  }
 }

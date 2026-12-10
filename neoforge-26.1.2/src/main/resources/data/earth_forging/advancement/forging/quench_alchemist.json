@@ -23,5 +23,8 @@
       }
     }
   },
-  "parent": "earth_forging:forging/anvil_master"
+  "parent": "earth_forging:forging/anvil_master",
+  "rewards": {
+    "experience": 100
+  }
 }
