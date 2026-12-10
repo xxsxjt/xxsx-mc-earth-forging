@@ -269,6 +269,7 @@ public final class WorkshopBlocks {
                     stack.shrink(1);
                 }
                 playFx(sl, pos, SoundEvents.SAND_PLACE, ParticleTypes.WHITE_ASH, 1.1F);
+                player.sendOverlayMessage(Component.translatable("message.earth_forging.anvil_flux_applied"));
                 return InteractionResult.SUCCESS;
             }
 
@@ -287,6 +288,7 @@ public final class WorkshopBlocks {
                     stack.shrink(1);
                 }
                 playFx(sl, pos, SoundEvents.ANVIL_STEP, ParticleTypes.CRIT, 1.2F);
+                player.sendOverlayMessage(Component.translatable("message.earth_forging.anvil_pommel_mounted"));
                 return InteractionResult.SUCCESS;
             }
 
@@ -309,6 +311,7 @@ public final class WorkshopBlocks {
                 retrieveAnvilContents((ServerLevel) level, pos, abe, player, offhandTongs, InteractionHand.OFF_HAND, player.getOffhandItem());
                 return InteractionResult.SUCCESS;
             }
+            player.sendOverlayMessage(Component.translatable("message.earth_forging.anvil_station_hint"));
             return InteractionResult.CONSUME;
         }
 
@@ -360,6 +363,7 @@ public final class WorkshopBlocks {
                     player.sendOverlayMessage(Component.translatable("message.earth_forging.anvil_pommel_balanced"));
                 } else {
                     abe.setProgress(nextHit, target, false);
+                    player.sendOverlayMessage(Component.translatable("message.earth_forging.anvil_pommel_progress", nextHit, target));
                 }
                 return InteractionResult.SUCCESS;
             }
@@ -403,8 +407,18 @@ public final class WorkshopBlocks {
                 } else {
                     workpiece.set(EarthCoreComponents.FORGING_STATE.get(), withTemp(fs, cooledTemp));
                     abe.setProgress(nextHit, target, false);
+                    player.sendOverlayMessage(Component.translatable(
+                            sweetSpot ? "message.earth_forging.anvil_fold_progress_sweet" : "message.earth_forging.anvil_fold_progress",
+                            nextHit, target, cooledTemp));
                 }
                 return InteractionResult.SUCCESS;
+            }
+
+            // Helpful cue: striking an Alloy Billet before dusting Borax Flux Powder
+            if (workpiece.is(EarthForging.ALLOY_BILLET.get()) && !abe.hasFluxOverlay()) {
+                sl.playSound(null, pos, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 0.45F, 1.4F);
+                player.sendOverlayMessage(Component.translatable("message.earth_forging.anvil_need_flux"));
+                return InteractionResult.CONSUME;
             }
 
             // Case C: Forging Hot Damascus Billet -> Damascus Longsword or (Sneak) War Pick (6 hot strikes >= 1050 K)
@@ -416,8 +430,13 @@ public final class WorkshopBlocks {
                 }
                 damageTool(player, hand, hammer);
                 boolean warPick = abe.hammerHits() > 0 ? abe.warPickMode() : player.isShiftKeyDown();
-                int nextHit = abe.hammerHits() + 1;
+                boolean sweetSpot = fs.temperatureK() >= 1120 && fs.temperatureK() <= 1420;
                 int target = ForgingDisciplineMath.ANVIL_BLADE_HITS_REQUIRED;
+                int nextHit = Math.min(target, abe.hammerHits() + (sweetSpot ? 2 : 1));
+                if (sweetSpot) {
+                    sl.playSound(null, pos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.45F, 1.45F);
+                    sl.sendParticles(ParticleTypes.FLAME, pos.getX() + 0.5D, pos.getY() + 1.05D, pos.getZ() + 0.5D, 12, 0.22D, 0.12D, 0.22D, 0.06D);
+                }
                 int cooledTemp = Math.max(293, fs.temperatureK() - ForgingDisciplineMath.ANVIL_TEMP_LOSS_PER_HIT_K);
                 playFx(sl, pos, SoundEvents.ANVIL_USE, ParticleTypes.LAVA, 0.88F + nextHit * 0.07F);
                 if (nextHit >= target) {
@@ -442,6 +461,11 @@ public final class WorkshopBlocks {
                 } else {
                     workpiece.set(EarthCoreComponents.FORGING_STATE.get(), withTemp(fs, cooledTemp));
                     abe.setProgress(nextHit, target, warPick);
+                    Component shapeName = Component.translatable(warPick
+                            ? "item.earth_forging.damascus_war_pick" : "item.earth_forging.damascus_longsword");
+                    player.sendOverlayMessage(Component.translatable(
+                            sweetSpot ? "message.earth_forging.anvil_blade_progress_sweet" : "message.earth_forging.anvil_blade_progress",
+                            shapeName, nextHit, target, cooledTemp));
                 }
                 return InteractionResult.SUCCESS;
             }
@@ -586,6 +610,8 @@ public final class WorkshopBlocks {
                     stack.shrink(1);
                 }
                 playFx(level, pos, SoundEvents.GRINDSTONE_USE, ParticleTypes.CRIT, 0.9F);
+                player.sendOverlayMessage(Component.translatable("message.earth_forging.grindstone_mounted",
+                        ForgingDisciplineMath.GRINDSTONE_PASSES_REQUIRED));
                 return InteractionResult.SUCCESS;
             }
 
@@ -604,6 +630,7 @@ public final class WorkshopBlocks {
             }
             if (level.isClientSide()) return InteractionResult.SUCCESS;
             if (gbe.getDisplayWorkpiece().isEmpty()) {
+                player.sendOverlayMessage(Component.translatable("message.earth_forging.grindstone_hint"));
                 return InteractionResult.CONSUME;
             }
             if (player.isShiftKeyDown() || gbe.grindPasses() >= ForgingDisciplineMath.GRINDSTONE_PASSES_REQUIRED) {
@@ -651,7 +678,12 @@ public final class WorkshopBlocks {
             gbe.syncToClient();
             playFx(sl, pos, SoundEvents.GRINDSTONE_USE, ParticleTypes.CRIT, 0.95F + pass * 0.1F);
             if (finished) {
-                player.sendOverlayMessage(Component.translatable("message.earth_forging.grindstone_honed"));
+                sl.playSound(null, pos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.5F, 1.4F);
+                sl.sendParticles(ParticleTypes.SPLASH, pos.getX() + 0.5, pos.getY() + 1.05, pos.getZ() + 0.5, 10, 0.2, 0.15, 0.2, 0.04);
+                player.sendOverlayMessage(Component.translatable("message.earth_forging.grindstone_honed_ready", honed.structuralStress()));
+            } else {
+                player.sendOverlayMessage(Component.translatable("message.earth_forging.grindstone_progress",
+                        pass, ForgingDisciplineMath.GRINDSTONE_PASSES_REQUIRED, honed.structuralStress()));
             }
             return InteractionResult.SUCCESS;
         }

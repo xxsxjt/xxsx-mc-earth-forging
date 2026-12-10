@@ -14,11 +14,12 @@ import mezz.jei.api.recipe.types.IRecipeType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ItemLike;
 
 /**
- * Optional JEI recipe category exposing all physical Earth: Forging workshop crafts.
+ * Optional JEI recipe category exposing all physical Earth: Forging workshop crafts with clean multi-line wrapping.
  */
 public final class ForgingProcessJeiCategory implements IRecipeCategory<ForgingProcessJeiCategory.ForgingStepRecipe> {
 
@@ -39,7 +40,7 @@ public final class ForgingProcessJeiCategory implements IRecipeCategory<ForgingP
     private final IDrawable icon;
 
     public ForgingProcessJeiCategory(IGuiHelper guiHelper, ItemLike iconItem) {
-        this.background = guiHelper.createBlankDrawable(170, 74);
+        this.background = guiHelper.createBlankDrawable(176, 84);
         this.icon = guiHelper.createDrawableItemLike(iconItem);
     }
 
@@ -70,18 +71,18 @@ public final class ForgingProcessJeiCategory implements IRecipeCategory<ForgingP
 
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, ForgingStepRecipe recipe, IFocusGroup focuses) {
-        builder.addSlot(RecipeIngredientRole.INPUT, 6, 22)
+        builder.addSlot(RecipeIngredientRole.INPUT, 6, 20)
                 .addItemStacks(recipe.primaryInputs())
                 .setStandardSlotBackground();
         if (!recipe.catalystOrTools().isEmpty()) {
-            builder.addSlot(RecipeIngredientRole.INPUT, 34, 22)
+            builder.addSlot(RecipeIngredientRole.INPUT, 36, 20)
                     .addItemStacks(recipe.catalystOrTools())
                     .setStandardSlotBackground();
         }
-        builder.addSlot(RecipeIngredientRole.CRAFTING_STATION, 74, 22)
+        builder.addSlot(RecipeIngredientRole.CRAFTING_STATION, 78, 20)
                 .add(recipe.stationIcon())
                 .setStandardSlotBackground();
-        builder.addSlot(RecipeIngredientRole.OUTPUT, 134, 22)
+        builder.addSlot(RecipeIngredientRole.OUTPUT, 138, 20)
                 .add(recipe.output())
                 .setOutputSlotBackground();
     }
@@ -91,15 +92,16 @@ public final class ForgingProcessJeiCategory implements IRecipeCategory<ForgingP
         var font = Minecraft.getInstance().font;
         g.text(font, Component.translatable(recipe.titleKey()), 4, 4, 0xFFFFC870);
         if (!recipe.catalystOrTools().isEmpty()) {
-            g.text(font, "+", 25, 27, 0xFFE8DFAF);
+            g.text(font, "+", 26, 25, 0xFFE8DFAF);
         }
-        g.text(font, "@", 59, 27, 0xFFAAD8FF);
-        g.text(font, "->", 104, 27, 0xFFFFD98A);
+        g.text(font, "@", 62, 25, 0xFFAAD8FF);
+        g.text(font, "->", 108, 25, 0xFFFFD98A);
 
-        String detail = Component.translatable(recipe.detailKey()).getString();
-        if (font.width(detail) > 162) {
-            detail = font.plainSubstrByWidth(detail, 159) + "...";
+        List<FormattedCharSequence> wrapped = font.split(Component.translatable(recipe.detailKey()), 168);
+        int y = 46;
+        for (int i = 0; i < Math.min(3, wrapped.size()); i++) {
+            g.text(font, wrapped.get(i), 4, y, 0xFFE6E6E6);
+            y += 11;
         }
-        g.text(font, detail, 4, 54, 0xFFE6E6E6);
     }
 }

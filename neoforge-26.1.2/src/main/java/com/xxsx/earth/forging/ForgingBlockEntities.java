@@ -211,6 +211,14 @@ public final class ForgingBlockEntities {
             syncToClient();
         }
 
+        public int getFuelSeconds() {
+            return Math.max(0, this.fuelTicks / 20);
+        }
+
+        public int getSmeltPercent() {
+            return Math.min(100, Math.max(0, (int) Math.round(getProgressRatio() * 100.0F)));
+        }
+
         public boolean hasCrucibleLoaded() {
             return getDisplayWorkpiece().is(EarthForging.CRUCIBLE_POT.get());
         }
@@ -256,7 +264,7 @@ public final class ForgingBlockEntities {
                     int nextHeat = Math.max(0, heat - 1);
                     level.setBlock(pos, state.setValue(ForgeHearthBlock.HEAT_LEVEL, nextHeat), Block.UPDATE_ALL);
                     if (nextHeat > 0) {
-                        be.fuelTicks = 1200;
+                        be.fuelTicks = 400;
                     }
                     be.syncToClient();
                 } else {
@@ -477,7 +485,8 @@ public final class ForgingBlockEntities {
                     item.set(EarthCoreComponents.FORGING_STATE.get(), outcome.nextState());
                     if (level instanceof ServerLevel sl) {
                         sl.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.9F, 0.95F);
-                        sl.sendParticles(ParticleTypes.CLOUD, pos.getX() + 0.5, pos.getY() + 1.02, pos.getZ() + 0.5, 14, 0.25, 0.18, 0.25, 0.04);
+                        sl.playSound(null, pos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.45F, 1.35F);
+                        sl.sendParticles(ParticleTypes.CLOUD, pos.getX() + 0.5, pos.getY() + 1.02, pos.getZ() + 0.5, 16, 0.25, 0.18, 0.25, 0.04);
                         if (outcome.nextState().quenchSpiritPpm() > 0) {
                             sl.sendParticles(ParticleTypes.ENCHANT, pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, 16, 0.3, 0.25, 0.3, 0.06);
                         }

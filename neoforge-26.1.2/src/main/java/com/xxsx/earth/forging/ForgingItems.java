@@ -8,13 +8,15 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.golem.IronGolem;
-import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -23,44 +25,51 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Active combat & workshop items for Earth: Forging v0.7.0.
+ * Custom forging tools, refractory consumables, billets, and forged Damascus weapons.
+ * Active weapon skills require Sneak+Right-Click (preventing accidental misfires), only strike hostiles/attackers
+ * (never friendly villagers or tamed pets), use physical playerAttack damage, and scale with ForgingState quality.
  */
 public final class ForgingItems {
     private ForgingItems() {}
+
+    private static boolean isHostileTarget(LivingEntity entity, Player player) {
+        if (entity == player || !entity.isAlive()) return false;
+        if (entity instanceof Enemy) return true;
+        return entity instanceof Mob mob && mob.getTarget() == player;
+    }
 
     public static final class ForgingHammerItem extends Item {
         public ForgingHammerItem(Properties properties) { super(properties); }
 
         @Override
         public InteractionResult use(Level level, Player player, InteractionHand hand) {
-            ItemStack stack = player.getItemInHand(hand);
             if (!player.isShiftKeyDown()) return InteractionResult.PASS;
+            ItemStack stack = player.getItemInHand(hand);
             if (!level.isClientSide() && level instanceof ServerLevel sl) {
-                AABB area = player.getBoundingBox().inflate(4.5D);
-                int healedGolems = 0;
+                AABB area = player.getBoundingBox().inflate(4.5D, 2.5D, 4.5D);
+                int repaired = 0;
                 for (IronGolem golem : sl.getEntitiesOfClass(IronGolem.class, area)) {
                     if (golem.getHealth() < golem.getMaxHealth()) {
-                        golem.heal(15.0F);
-                        sl.sendParticles(ParticleTypes.HEART, golem.getX(), golem.getY() + 1.5D, golem.getZ(), 6, 0.4D, 0.4D, 0.4D, 0.02D);
-                        healedGolems++;
+                        golem.heal(16.0F);
+                        sl.sendParticles(ParticleTypes.HAPPY_VILLAGER, golem.getX(), golem.getY() + 1.5D, golem.getZ(), 10, 0.4D, 0.5D, 0.4D, 0.05D);
+                        repaired++;
                     }
                 }
-                int knocked = 0;
-                for (Monster mob : sl.getEntitiesOfClass(Monster.class, area)) {
-                    Vec3 push = mob.position().subtract(player.position()).normalize();
-                    mob.push(push.x * 1.15D, 0.42D, push.z * 1.15D);
-                    mob.hurtServer(sl, level.damageSources().playerAttack(player), 4.0F);
-                    mob.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 60, 1));
-                    knocked++;
+                int stunned = 0;
+                for (LivingEntity hostile : sl.getEntitiesOfClass(LivingEntity.class, area, e -> isHostileTarget(e, player))) {
+                    Vec3 push = hostile.position().subtract(player.position()).normalize();
+                    hostile.push(push.x * 0.95D, 0.35D, push.z * 0.95D);
+                    hostile.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 60, 1));
+                    stunned++;
                 }
-                if (healedGolems > 0 || knocked > 0) {
-                    sl.playSound(null, player.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.85F, 1.05F);
-                    sl.sendParticles(ParticleTypes.CRIT, player.getX(), player.getY() + 0.5D, player.getZ(), 20, 1.8D, 0.3D, 1.8D, 0.1D);
+                if (repaired > 0 || stunned > 0) {
+                    sl.playSound(null, player.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.75F, 1.35F);
+                    sl.sendParticles(ParticleTypes.CRIT, player.getX(), player.getY() + 0.8D, player.getZ(), 18, 1.4D, 0.3D, 1.4D, 0.1D);
                     if (stack.isDamageableItem() && !player.getAbilities().instabuild) {
                         stack.hurtAndBreak(2, player, hand);
                     }
-                    player.getCooldowns().addCooldown(stack, 100);
-                    player.sendOverlayMessage(Component.translatable("message.earth_forging.hammer_resonance", healedGolems, knocked));
+                    player.getCooldowns().addCooldown(stack, 80);
+                    player.sendOverlayMessage(Component.translatable("message.earth_forging.hammer_resonance", repaired, stunned));
                     return InteractionResult.SUCCESS;
                 }
             }
@@ -115,20 +124,22 @@ public final class ForgingItems {
 
         @Override
         public InteractionResult use(Level level, Player player, InteractionHand hand) {
+            if (!player.isShiftKeyDown()) return InteractionResult.PASS;
             ItemStack stack = player.getItemInHand(hand);
             if (!level.isClientSide() && level instanceof ServerLevel sl) {
                 ForgingState fs = stack.get(EarthCoreComponents.FORGING_STATE.get());
-                float mult = fs != null ? ForgingDisciplineMath.computeDamascusDamageMultiplier(fs) : 1.0F;
-                float dmg = 6.5F * mult;
+                float mult = ForgingDisciplineMath.computeDamascusDamageMultiplier(fs);
+                float baseDmg = 6.5F * mult;
                 String medium = fs != null && fs.quenched() ? fs.quenchMedium() : "none";
                 AABB sweepBox = player.getBoundingBox().inflate(3.8D, 1.5D, 3.8D);
-                List<LivingEntity> targets = sl.getEntitiesOfClass(LivingEntity.class, sweepBox, e -> e != player && e.isAlive());
+                List<LivingEntity> targets = sl.getEntitiesOfClass(LivingEntity.class, sweepBox, e -> isHostileTarget(e, player));
                 for (LivingEntity e : targets) {
+                    float dmg = ("holy_water".equals(medium) && e.is(EntityTypeTags.UNDEAD)) ? baseDmg * 1.25F : baseDmg;
                     e.hurtServer(sl, level.damageSources().playerAttack(player), dmg);
                     Vec3 kb = e.position().subtract(player.position()).normalize();
                     e.push(kb.x * 0.7D, 0.25D, kb.z * 0.7D);
-                    if ("lava".equals(medium)) e.igniteForSeconds(4);
-                    else if ("spirit_spring".equals(medium) || "liquid_aether".equals(medium)) {
+                    if ("lava".equals(medium)) e.igniteForSeconds(3.0F);
+                    else if ("spirit_spring".equals(medium) || "liquid_aether".equals(medium) || "resonant_flux".equals(medium)) {
                         e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 80, 1));
                     }
                 }
@@ -156,18 +167,23 @@ public final class ForgingItems {
 
         @Override
         public InteractionResult use(Level level, Player player, InteractionHand hand) {
+            if (!player.isShiftKeyDown()) return InteractionResult.PASS;
             ItemStack stack = player.getItemInHand(hand);
             if (!level.isClientSide() && level instanceof ServerLevel sl) {
                 ForgingState fs = stack.get(EarthCoreComponents.FORGING_STATE.get());
-                float mult = fs != null ? ForgingDisciplineMath.computeDamascusDamageMultiplier(fs) : 1.0F;
+                float mult = ForgingDisciplineMath.computeDamascusDamageMultiplier(fs);
+                String medium = fs != null && fs.quenched() ? fs.quenchMedium() : "none";
                 Vec3 look = player.getLookAngle().normalize();
                 Vec3 center = player.position().add(look.scale(2.8D));
                 AABB box = new AABB(center.x - 2.6, center.y - 1.2, center.z - 2.6, center.x + 2.6, center.y + 2.2, center.z + 2.6);
-                List<LivingEntity> targets = sl.getEntitiesOfClass(LivingEntity.class, box, e -> e != player && e.isAlive());
+                List<LivingEntity> targets = sl.getEntitiesOfClass(LivingEntity.class, box, e -> isHostileTarget(e, player));
                 for (LivingEntity e : targets) {
-                    e.hurtServer(sl, level.damageSources().magic(), 5.5F * mult);
+                    float armorBonus = 1.0F + Math.min(0.25F, e.getArmorValue() * 0.015F);
+                    float undeadBonus = ("holy_water".equals(medium) && e.is(EntityTypeTags.UNDEAD)) ? 1.25F : 1.0F;
+                    e.hurtServer(sl, level.damageSources().playerAttack(player), 6.0F * mult * armorBonus * undeadBonus);
                     e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100, 1));
                     e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 80, 1));
+                    if ("lava".equals(medium)) e.igniteForSeconds(3.0F);
                 }
                 sl.sendParticles(ParticleTypes.LAVA, center.x, center.y + 0.3D, center.z, 18, 1.3D, 0.25D, 1.3D, 0.08D);
                 sl.sendParticles(ParticleTypes.CRIT, center.x, center.y + 0.5D, center.z, 22, 1.4D, 0.4D, 1.4D, 0.12D);

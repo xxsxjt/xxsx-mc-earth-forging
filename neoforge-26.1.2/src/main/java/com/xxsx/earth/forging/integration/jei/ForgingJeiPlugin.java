@@ -15,8 +15,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * Optional JEI plugin for Earth: Forging v0.5.0.
- * Compiled against compileOnly JEI API so the mod remains 100% playable without JEI installed.
+ * Optional JEI plugin for Earth: Forging.
+ * Exposes the full 8-step physical forging loop + tool/station info pages without breaking non-JEI play.
  */
 @JeiPlugin
 public final class ForgingJeiPlugin implements IModPlugin {
@@ -49,7 +49,7 @@ public final class ForgingJeiPlugin implements IModPlugin {
                 new ForgingStepRecipe(
                         "hearth_reheat",
                         List.of(new ItemStack(EarthForging.ALLOY_BILLET.get()), new ItemStack(EarthForging.DAMASCUS_BILLET.get())),
-                        List.of(new ItemStack(Items.COAL), new ItemStack(Items.CHARCOAL)),
+                        List.of(new ItemStack(Items.COAL), new ItemStack(Items.CHARCOAL), new ItemStack(EarthForging.BELLOWS_BLOCK_ITEM.get())),
                         new ItemStack(EarthForging.FORGE_HEARTH_ITEM.get()),
                         new ItemStack(EarthForging.ALLOY_BILLET.get()),
                         "jei.earth_forging.step.hearth_reheat.title",
@@ -85,20 +85,29 @@ public final class ForgingJeiPlugin implements IModPlugin {
                 new ForgingStepRecipe(
                         "quench_immersion",
                         List.of(new ItemStack(EarthForging.DAMASCUS_LONGSWORD.get()), new ItemStack(EarthForging.DAMASCUS_WAR_PICK.get())),
-                        List.of(new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.HONEY_BOTTLE), new ItemStack(Items.KELP)),
+                        List.of(new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.LAVA_BUCKET), new ItemStack(Items.HONEY_BOTTLE), new ItemStack(Items.KELP)),
                         new ItemStack(EarthForging.QUENCH_TROUGH_ITEM.get()),
                         new ItemStack(EarthForging.DAMASCUS_LONGSWORD.get()),
                         "jei.earth_forging.step.quench.title",
                         "jei.earth_forging.step.quench.detail"
                 ),
                 new ForgingStepRecipe(
-                        "pommel_and_grind",
+                        "pommel_rivet",
                         List.of(new ItemStack(EarthForging.DAMASCUS_LONGSWORD.get()), new ItemStack(EarthForging.DAMASCUS_WAR_PICK.get())),
-                        List.of(new ItemStack(EarthForging.MASTERWORK_POMMEL.get()), new ItemStack(EarthForging.WHETSTONE.get())),
+                        List.of(new ItemStack(EarthForging.MASTERWORK_POMMEL.get()), new ItemStack(EarthForging.FORGING_HAMMER.get())),
+                        new ItemStack(EarthForging.SMITHING_ANVIL_STATION_ITEM.get()),
+                        new ItemStack(EarthForging.DAMASCUS_LONGSWORD.get()),
+                        "jei.earth_forging.step.pommel.title",
+                        "jei.earth_forging.step.pommel.detail"
+                ),
+                new ForgingStepRecipe(
+                        "grindstone_honing",
+                        List.of(new ItemStack(EarthForging.DAMASCUS_LONGSWORD.get()), new ItemStack(EarthForging.DAMASCUS_WAR_PICK.get())),
+                        List.of(new ItemStack(EarthForging.WHETSTONE.get())),
                         new ItemStack(EarthForging.GRINDSTONE_WHEEL_ITEM.get()),
                         new ItemStack(EarthForging.DAMASCUS_LONGSWORD.get()),
-                        "jei.earth_forging.step.finish.title",
-                        "jei.earth_forging.step.finish.detail"
+                        "jei.earth_forging.step.grind.title",
+                        "jei.earth_forging.step.grind.detail"
                 )
         );
         registration.addRecipes(ForgingProcessJeiCategory.RECIPE_TYPE, steps);
@@ -106,6 +115,14 @@ public final class ForgingJeiPlugin implements IModPlugin {
         registration.addItemStackInfo(
                 new ItemStack(EarthForging.SMITHING_TONGS.get()),
                 Component.translatable("jei.earth_forging.info.tongs").withStyle(ChatFormatting.GOLD)
+        );
+        registration.addItemStackInfo(
+                new ItemStack(EarthForging.BELLOWS_BLOCK_ITEM.get()),
+                Component.translatable("jei.earth_forging.info.bellows").withStyle(ChatFormatting.GOLD)
+        );
+        registration.addItemStackInfo(
+                new ItemStack(EarthForging.QUENCH_TROUGH_ITEM.get()),
+                Component.translatable("jei.earth_forging.info.quench_trough").withStyle(ChatFormatting.AQUA)
         );
     }
 

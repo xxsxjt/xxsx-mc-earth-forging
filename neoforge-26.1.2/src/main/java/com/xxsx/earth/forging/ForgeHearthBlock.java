@@ -158,7 +158,7 @@ public final class ForgeHearthBlock extends HorizontalDirectionalBlock implement
                         ? 2 : target;
                 serverLevel.setBlock(pos, state.setValue(HEAT_LEVEL, nextLevel), Block.UPDATE_ALL);
                 if (level.getBlockEntity(pos) instanceof ForgingBlockEntities.ForgeHearthBlockEntity hbe) {
-                    int addTicks = stack.is(Items.BLAZE_ROD) ? 3600 : (stack.is(Items.COAL) || stack.is(Items.CHARCOAL) ? 1800 : 1200);
+                    int addTicks = stack.is(Items.BLAZE_ROD) ? 3600 : (stack.is(Items.COAL) || stack.is(Items.CHARCOAL) ? 1800 : (stack.is(Items.FLINT_AND_STEEL) ? 400 : 1200));
                     hbe.addFuelTicks(addTicks);
                 }
                 if (consumeOne && !player.getAbilities().instabuild) {
@@ -285,19 +285,23 @@ public final class ForgeHearthBlock extends HorizontalDirectionalBlock implement
             }
             return InteractionResult.SUCCESS;
         }
-        if (level instanceof ServerLevel serverLevel) {
-            int nextLevel = player.isShiftKeyDown() ? Math.min(3, Math.max(2, current + 1)) : current;
-            if (nextLevel != current) {
-                serverLevel.setBlock(pos, state.setValue(HEAT_LEVEL, nextLevel), Block.UPDATE_ALL);
-            }
-            serverLevel.playSound(null, pos, SoundEvents.BREEZE_IDLE_AIR, SoundSource.BLOCKS, 0.7F, 0.85F);
-            serverLevel.sendParticles(ParticleTypes.LAVA,
-                    pos.getX() + 0.5D, pos.getY() + 1.05D, pos.getZ() + 0.5D,
-                    6, 0.20D, 0.12D, 0.20D, 0.03D);
-            if (player instanceof ServerPlayer sp) {
-                int tempK = ForgingDisciplineMath.hearthTemperatureK(nextLevel);
-                sp.sendSystemMessage(Component.translatable("msg.earth_forging.hearth.bellows", nextLevel, tempK)
-                        .withStyle(ChatFormatting.GOLD), true);
+        if (level instanceof ServerLevel && player instanceof ServerPlayer sp) {
+            int hearthK = ForgingDisciplineMath.hearthTemperatureK(current);
+            if (level.getBlockEntity(pos) instanceof ForgingBlockEntities.ForgeHearthBlockEntity hbe) {
+                int fuelSec = hbe.getFuelSeconds();
+                if (hbe.hasCrucibleLoaded() && !hbe.getSecondaryDisplayItem().isEmpty()) {
+                    sp.sendSystemMessage(Component.translatable("msg.earth_forging.hearth.status_smelting",
+                            current, hearthK, fuelSec, hbe.getSmeltPercent()).withStyle(ChatFormatting.GOLD), true);
+                } else if (!hbe.getDisplayWorkpiece().isEmpty() && !hbe.hasCrucibleLoaded()) {
+                    int wpK = hbe.getWorkpieceTempK();
+                    boolean sweet = wpK >= 1120 && wpK <= 1420;
+                    sp.sendSystemMessage(Component.translatable(
+                            sweet ? "msg.earth_forging.hearth.status_workpiece_sweet" : "msg.earth_forging.hearth.status_workpiece",
+                            current, hearthK, fuelSec, wpK).withStyle(sweet ? ChatFormatting.GOLD : ChatFormatting.YELLOW), true);
+                } else {
+                    sp.sendSystemMessage(Component.translatable("msg.earth_forging.hearth.status_idle",
+                            current, hearthK, fuelSec).withStyle(ChatFormatting.GOLD), true);
+                }
             }
         }
         return InteractionResult.SUCCESS;

@@ -198,8 +198,21 @@ public final class QuenchTroughBlock extends HorizontalDirectionalBlock implemen
 
         // 2. Dip a hot workpiece into the filled trough for timed physical immersion quench
         ForgingState existing = stack.get(EarthCoreComponents.FORGING_STATE.get());
-        if (qbe != null && qbe.getDisplayWorkpiece().isEmpty() && current != Medium.EMPTY
-                && existing != null && existing.isHotForQuench()) {
+        if (qbe != null && qbe.getDisplayWorkpiece().isEmpty() && existing != null) {
+            if (current == Medium.EMPTY) {
+                if (player instanceof ServerPlayer sp) {
+                    sp.sendSystemMessage(Component.translatable("msg.earth_forging.trough.need_liquid")
+                            .withStyle(ChatFormatting.YELLOW), true);
+                }
+                return InteractionResult.CONSUME;
+            }
+            if (!existing.isHotForQuench()) {
+                if (player instanceof ServerPlayer sp) {
+                    sp.sendSystemMessage(Component.translatable("msg.earth_forging.trough.too_cool", existing.temperatureK())
+                            .withStyle(ChatFormatting.YELLOW), true);
+                }
+                return InteractionResult.CONSUME;
+            }
             if (level instanceof ServerLevel serverLevel) {
                 qbe.startImmersion(stack.copyWithCount(1));
                 if (!player.getAbilities().instabuild) {
@@ -207,6 +220,11 @@ public final class QuenchTroughBlock extends HorizontalDirectionalBlock implemen
                 }
                 serverLevel.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.95F, 0.85F);
                 serverLevel.sendParticles(ParticleTypes.CLOUD, pos.getX() + 0.5, pos.getY() + 0.95, pos.getZ() + 0.5, 10, 0.22, 0.14, 0.22, 0.03);
+                if (player instanceof ServerPlayer sp) {
+                    sp.sendSystemMessage(Component.translatable("msg.earth_forging.trough.quenching",
+                            Component.translatable("msg.earth_core.forge.medium." + current.getSerializedName()))
+                            .withStyle(ChatFormatting.AQUA), true);
+                }
             }
             return InteractionResult.SUCCESS;
         }

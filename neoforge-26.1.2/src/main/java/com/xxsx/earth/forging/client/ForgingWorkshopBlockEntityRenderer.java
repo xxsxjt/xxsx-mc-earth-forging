@@ -31,18 +31,17 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * 3D in-world BlockEntityRenderer for all 4 physical Earth: Forging workstations:
- * - Forge Hearth: renders billets/blades/crucible resting on the coal bed + emissive thermal glow
- * - Smithing Anvil Station: renders workpiece flat on the anvil face + flux/pommel overlay
- * - Quench Trough: renders workpiece dipped angled into the quenching fluid
- * - Grindstone Wheel: renders mounted blade pressed against the grinding rim
+ * - Forge Hearth: billets/blades resting cleanly on the iron grate, or crucible upright with smelting ore inside
+ * - Smithing Anvil Station: workpiece flush on the forged anvil face (y = 15.5/16) + flux/pommel neatly beside it
+ * - Quench Trough: angled dipped workpiece submerged in fluid, lifting cleanly once quenching completes
+ * - Grindstone Wheel: mounted blade held tangent against the upper sandstone wheel rim
  *
- * Strictly obeys mc-dev-patterns §5: zero JSON parsing or reflection during submit(),
- * full client-synced render state extraction, and expanded render bounding box.
+ * Uses a soft radial alpha-feathered thermal glow texture so hot steel radiates warm light with zero square border artifacts.
  */
 public final class ForgingWorkshopBlockEntityRenderer<T extends AbstractWorkshopStationBlockEntity>
         implements BlockEntityRenderer<T, ForgingWorkshopBlockEntityRenderer.WorkshopRenderState> {
 
-    private static final Identifier GLOW_TEX = EarthForging.id("textures/block/forge_hearth_top_lit.png");
+    private static final Identifier GLOW_TEX = EarthForging.id("textures/misc/thermal_glow.png");
     private static final int FULLBRIGHT = 0x00F000F0;
 
     private final ItemModelResolver itemModelResolver;
@@ -143,51 +142,58 @@ public final class ForgingWorkshopBlockEntityRenderer<T extends AbstractWorkshop
         if (!state.primaryItem.isEmpty()) {
             poseStack.pushPose();
             if (state.primaryIsCrucible) {
-                float pulse = 0.56F + Mth.sin(state.animTime * 0.14F) * 0.015F * (state.progressRatio > 0 ? 1.0F : 0.0F);
-                poseStack.translate(0.0F, 1.00F, 0.0F);
+                // Rest crucible bottom cleanly atop the grate bars (y = 13.4/16 = 0.8375)
+                float pulse = 0.54F + Mth.sin(state.animTime * 0.14F) * 0.012F * (state.progressRatio > 0 ? 1.0F : 0.0F);
+                poseStack.translate(0.0F, 1.06F, 0.0F);
                 poseStack.scale(pulse, pulse, pulse);
             } else {
-                poseStack.translate(0.0F, 0.85F, 0.0F);
+                // Lay billet/blade flat on the grate bars (y = 0.8375 -> 0.858 avoids z-fighting)
+                poseStack.translate(0.0F, 0.858F, 0.0F);
                 poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
                 poseStack.mulPose(Axis.ZP.rotationDegrees(22.0F));
-                poseStack.scale(0.60F, 0.60F, 0.60F);
+                poseStack.scale(0.58F, 0.58F, 0.58F);
             }
             state.primaryItem.submit(poseStack, collector, light, OverlayTexture.NO_OVERLAY, 0);
             poseStack.popPose();
 
-            if (state.workpieceTempK >= 850 || (state.primaryIsCrucible && state.progressRatio > 0.05F)) {
-                float glowRadius = state.primaryIsCrucible ? (0.24F + 0.10F * state.progressRatio) : 0.30F;
-                submitThermalGlow(poseStack, collector, 0.835F, glowRadius, state.workpieceTempK, state.animTime);
+            if (state.workpieceTempK >= 850 || (state.primaryIsCrucible && state.progressRatio > 0.02F)) {
+                float glowRadius = state.primaryIsCrucible ? (0.25F + 0.10F * state.progressRatio) : 0.30F;
+                submitThermalGlow(poseStack, collector, 0.844F, glowRadius, Math.max(state.workpieceTempK, 1200), state.animTime);
             }
         }
         if (!state.secondaryItem.isEmpty()) {
+            // Smelting iron ingot/raw iron tucked centered at the mouth of the crucible, gently sinking as it melts
+            float sink = Mth.clamp(state.progressRatio, 0.0F, 1.0F) * 0.10F;
             poseStack.pushPose();
-            poseStack.translate(-0.24F, 1.10F, 0.18F);
-            poseStack.scale(0.38F, 0.38F, 0.38F);
-            state.secondaryItem.submit(poseStack, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
+            poseStack.translate(0.0F, 1.24F - sink, 0.03F);
+            poseStack.mulPose(Axis.ZP.rotationDegrees(16.0F));
+            poseStack.scale(0.32F, 0.32F, 0.32F);
+            state.secondaryItem.submit(poseStack, collector, light, OverlayTexture.NO_OVERLAY, 0);
             poseStack.popPose();
         }
     }
 
     private void submitAnvil(WorkshopRenderState state, PoseStack poseStack, SubmitNodeCollector collector, int light) {
         if (!state.primaryItem.isEmpty()) {
+            // Anvil top face is y = 15.5/16 = 0.96875 -> lay item cleanly flush at 0.988
             poseStack.pushPose();
-            poseStack.translate(0.0F, 0.99F, 0.0F);
+            poseStack.translate(0.0F, 0.988F, 0.0F);
             poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
-            poseStack.mulPose(Axis.ZP.rotationDegrees(state.progressRatio * 18.0F));
-            poseStack.scale(0.64F, 0.64F, 0.64F);
+            poseStack.mulPose(Axis.ZP.rotationDegrees(state.progressRatio * 14.0F));
+            poseStack.scale(0.62F, 0.62F, 0.62F);
             state.primaryItem.submit(poseStack, collector, light, OverlayTexture.NO_OVERLAY, 0);
             poseStack.popPose();
 
             if (state.workpieceTempK >= 850) {
-                submitThermalGlow(poseStack, collector, 0.975F, 0.28F, state.workpieceTempK, state.animTime);
+                submitThermalGlow(poseStack, collector, 0.974F, 0.27F, state.workpieceTempK, state.animTime);
             }
         }
         if (!state.secondaryItem.isEmpty()) {
+            // Rest flux bowl or pommel neatly flush on the anvil face next to the workpiece (no mid-air floating!)
             poseStack.pushPose();
-            poseStack.translate(0.20F, 1.05F, 0.16F);
+            poseStack.translate(0.22F, 0.996F, 0.14F);
             poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
-            poseStack.scale(0.36F, 0.36F, 0.36F);
+            poseStack.scale(0.34F, 0.34F, 0.34F);
             state.secondaryItem.submit(poseStack, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
             poseStack.popPose();
         }
@@ -195,12 +201,13 @@ public final class ForgingWorkshopBlockEntityRenderer<T extends AbstractWorkshop
 
     private void submitTrough(WorkshopRenderState state, PoseStack poseStack, SubmitNodeCollector collector, int light) {
         if (!state.primaryItem.isEmpty()) {
-            float y = state.quenchComplete ? 0.80F : (0.68F + Mth.sin(state.animTime * 0.35F) * 0.015F);
+            // Submerged while sizzling (y = 0.66), rises visibly above liquid rim (y = 0.85) when quench completes
+            float y = state.quenchComplete ? 0.85F : (0.66F + Mth.sin(state.animTime * 0.40F) * 0.012F);
             poseStack.pushPose();
             poseStack.translate(0.0F, y, 0.0F);
             poseStack.mulPose(Axis.ZP.rotationDegrees(135.0F));
-            poseStack.mulPose(Axis.YP.rotationDegrees(25.0F));
-            poseStack.scale(0.62F, 0.62F, 0.62F);
+            poseStack.mulPose(Axis.YP.rotationDegrees(22.0F));
+            poseStack.scale(0.60F, 0.60F, 0.60F);
             state.primaryItem.submit(poseStack, collector, light, OverlayTexture.NO_OVERLAY, 0);
             poseStack.popPose();
         }
@@ -208,12 +215,12 @@ public final class ForgingWorkshopBlockEntityRenderer<T extends AbstractWorkshop
 
     private void submitGrindstone(WorkshopRenderState state, PoseStack poseStack, SubmitNodeCollector collector, int light) {
         if (!state.primaryItem.isEmpty()) {
-            float wobble = Mth.sin(state.animTime * 0.2F) * 0.01F;
+            // Rest mounted blade cleanly tangent to the upper sandstone wheel rim (y = 15.8/16 = 0.9875)
             poseStack.pushPose();
-            poseStack.translate(0.0F, 1.02F + wobble, 0.0F);
-            poseStack.mulPose(Axis.XP.rotationDegrees(24.0F));
-            poseStack.mulPose(Axis.ZP.rotationDegrees(32.0F - state.progressRatio * 12.0F));
-            poseStack.scale(0.60F, 0.60F, 0.60F);
+            poseStack.translate(0.0F, 1.04F, 0.0F);
+            poseStack.mulPose(Axis.XP.rotationDegrees(22.0F));
+            poseStack.mulPose(Axis.ZP.rotationDegrees(30.0F - state.progressRatio * 14.0F));
+            poseStack.scale(0.58F, 0.58F, 0.58F);
             state.primaryItem.submit(poseStack, collector, light, OverlayTexture.NO_OVERLAY, 0);
             poseStack.popPose();
         }
@@ -227,11 +234,12 @@ public final class ForgingWorkshopBlockEntityRenderer<T extends AbstractWorkshop
             int tempK,
             float animTime
     ) {
-        boolean whiteHot = tempK >= 1350;
+        boolean whiteHot = tempK >= 1420;
+        boolean sweetSpot = tempK >= 1120 && tempK <= 1420;
         int r = 255;
-        int g = whiteHot ? 210 : (tempK >= 1050 ? 135 : 75);
-        int b = whiteHot ? 110 : 30;
-        int alpha = (int) ((whiteHot ? 145 : 105) + Mth.sin(animTime * 0.16F) * 20.0F);
+        int g = whiteHot ? 225 : (sweetSpot ? 175 : 95);
+        int b = whiteHot ? 140 : (sweetSpot ? 55 : 22);
+        int alpha = (int) ((whiteHot ? 175 : (sweetSpot ? 145 : 100)) + Mth.sin(animTime * 0.16F) * 18.0F);
         poseStack.pushPose();
         poseStack.translate(0.0F, y, 0.0F);
         collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucentEmissive(GLOW_TEX), (pose, vc) -> {
@@ -240,7 +248,7 @@ public final class ForgingWorkshopBlockEntityRenderer<T extends AbstractWorkshop
                      radius, 0.0F, -radius, 1.0F, 0.0F,
                      radius, 0.0F,  radius, 1.0F, 1.0F,
                     -radius, 0.0F,  radius, 0.0F, 1.0F,
-                    r, g, b, Math.max(20, Math.min(200, alpha)));
+                    r, g, b, Math.max(25, Math.min(210, alpha)));
         });
         poseStack.popPose();
     }
