@@ -21,6 +21,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Container;
+import net.minecraft.world.Containers;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -71,6 +72,15 @@ public final class ForgingBlockEntities {
         protected AbstractWorkshopStationBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state, int slots) {
             super(type, pos, state);
             this.items = NonNullList.withSize(slots, ItemStack.EMPTY);
+        }
+
+        @Override
+        public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+            if (level != null && !level.isClientSide()) {
+                Containers.dropContents(level, pos, this);
+                level.updateNeighbourForOutputSignal(pos, state.getBlock());
+            }
+            super.preRemoveSideEffects(pos, state);
         }
 
         public ItemStack getDisplayWorkpiece() {

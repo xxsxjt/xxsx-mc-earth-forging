@@ -163,10 +163,7 @@ public final class QuenchTroughBlock extends HorizontalDirectionalBlock implemen
 
     @Override
     protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
-        if (level.getBlockEntity(pos) instanceof ForgingBlockEntities.QuenchTroughBlockEntity qbe) {
-            Containers.dropContents(level, pos, (Container) qbe);
-            level.updateNeighbourForOutputSignal(pos, this);
-        }
+        level.updateNeighbourForOutputSignal(pos, this);
         super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
     }
 

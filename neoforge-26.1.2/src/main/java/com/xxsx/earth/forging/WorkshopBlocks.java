@@ -189,10 +189,7 @@ public final class WorkshopBlocks {
 
         @Override
         protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
-            if (level.getBlockEntity(pos) instanceof ForgingBlockEntities.SmithingAnvilStationBlockEntity abe) {
-                Containers.dropContents(level, pos, (Container) abe);
-                level.updateNeighbourForOutputSignal(pos, this);
-            }
+            level.updateNeighbourForOutputSignal(pos, this);
             super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
         }
         @Override
@@ -540,10 +537,7 @@ public final class WorkshopBlocks {
 
         @Override
         protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
-            if (level.getBlockEntity(pos) instanceof ForgingBlockEntities.GrindstoneWheelBlockEntity gbe) {
-                Containers.dropContents(level, pos, (Container) gbe);
-                level.updateNeighbourForOutputSignal(pos, this);
-            }
+            level.updateNeighbourForOutputSignal(pos, this);
             super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
         }
         @Override

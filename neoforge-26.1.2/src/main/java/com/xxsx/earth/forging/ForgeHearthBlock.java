@@ -90,10 +90,7 @@ public final class ForgeHearthBlock extends HorizontalDirectionalBlock implement
 
     @Override
     protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
-        if (level.getBlockEntity(pos) instanceof ForgingBlockEntities.ForgeHearthBlockEntity hbe) {
-            Containers.dropContents(level, pos, (Container) hbe);
-            level.updateNeighbourForOutputSignal(pos, this);
-        }
+        level.updateNeighbourForOutputSignal(pos, this);
         super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
     }
 
