@@ -129,19 +129,31 @@ public final class WorkshopBlocks {
             return InteractionResult.CONSUME;
         }
 
+        private static final java.util.Map<Long, Long> LAST_REDSTONE_STOKED = new java.util.concurrent.ConcurrentHashMap<>();
+
         @Override
         protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighborBlock,
                                        Orientation orientation, boolean movedByPiston) {
             super.neighborChanged(state, level, pos, neighborBlock, orientation, movedByPiston);
             if (!level.isClientSide() && level instanceof ServerLevel sl && level.hasNeighborSignal(pos)) {
+                long now = sl.getGameTime();
+                long key = pos.asLong();
+                if (now - LAST_REDSTONE_STOKED.getOrDefault(key, -100L) < 10L) {
+                    return;
+                }
                 Direction dir = state.getValue(FACING);
                 BlockPos target = pos.relative(dir);
                 BlockState targetState = sl.getBlockState(target);
-                if (targetState.getBlock() instanceof ForgeHearthBlock) {
-                    if (sl.getBlockEntity(target) instanceof ForgingBlockEntities.ForgeHearthBlockEntity hbe) {
-                        hbe.boostWorkpieceTemp(150);
+                if (targetState.getBlock() instanceof ForgeHearthBlock && targetState.getValue(ForgeHearthBlock.HEAT_LEVEL) > 0) {
+                    LAST_REDSTONE_STOKED.put(key, now);
+                    if (LAST_REDSTONE_STOKED.size() > 512) {
+                        LAST_REDSTONE_STOKED.clear();
                     }
-                    sl.playSound(null, pos, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 0.55F, 1.35F);
+                    if (sl.getBlockEntity(target) instanceof ForgingBlockEntities.ForgeHearthBlockEntity hbe) {
+                        hbe.consumeFuelTicks(BELLOWS_FUEL_DRAIN_TICKS / 2);
+                        hbe.boostWorkpieceTemp(120);
+                    }
+                    sl.playSound(null, pos, SoundEvents.BREEZE_IDLE_AIR, SoundSource.BLOCKS, 0.55F, 1.25F);
                     sl.sendParticles(ParticleTypes.FLAME, target.getX() + 0.5D, target.getY() + 0.92D, target.getZ() + 0.5D, 10, 0.2D, 0.12D, 0.2D, 0.04D);
                 }
             }
