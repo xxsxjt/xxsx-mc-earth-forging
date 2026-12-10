@@ -248,4 +248,28 @@ public final class ForgingDisciplineMath {
         if (comp.concentrationOf(SubstanceRegistry.SALT) >= 20) return "brine";
         return "water";
     }
+
+    public static final int RINSED_TEMP_K = 310;
+
+    /**
+     * Allows rinsing an already-quenched hot blade (for example, a Lava-quenched blade resting at 820 K)
+     * in a non-lava filled Quench Trough to safely cool it to 310 K without overwriting its quench medium trait.
+     */
+    public static boolean canRinseCool(ForgingState state, String troughMedium) {
+        if (state == null || !state.quenched() || state.temperatureK() <= WorkshopBlocks.GRINDSTONE_MAX_TEMP_K) {
+            return false;
+        }
+        if (troughMedium == null) {
+            return false;
+        }
+        String norm = troughMedium.trim().toLowerCase(Locale.ROOT);
+        return !norm.isEmpty() && !"empty".equals(norm) && !"lava".equals(norm);
+    }
+
+    public static int coolTempBy(int currentTempK, int deltaK, int floorTempK) {
+        if (currentTempK <= floorTempK) {
+            return currentTempK;
+        }
+        return Math.max(floorTempK, currentTempK - Math.max(1, deltaK));
+    }
 }

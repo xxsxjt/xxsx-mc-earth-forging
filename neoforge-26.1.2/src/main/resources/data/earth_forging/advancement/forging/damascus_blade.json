@@ -17,7 +17,10 @@
       "conditions": {
         "items": [
           {
-            "items": "earth_forging:damascus_longsword"
+            "items": [
+              "earth_forging:damascus_longsword",
+              "earth_forging:damascus_war_pick"
+            ]
           }
         ]
       }

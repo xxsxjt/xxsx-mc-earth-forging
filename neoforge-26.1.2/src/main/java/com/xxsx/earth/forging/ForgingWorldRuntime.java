@@ -38,6 +38,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 /**
  * In-world forging runtime & combat scaling owned by {@code earth_forging}:
@@ -61,6 +62,33 @@ public final class ForgingWorldRuntime {
                 isForgeableBlank(stack),
                 stack.isDamageableItem()
         );
+    }
+
+    /**
+     * Gentle passive air cooling for hot forged items stored in the player's inventory slots
+     * (skips mainhand & offhand because EarthCore's WorldForgingHooks already cools held hands).
+     */
+    public static void onPlayerTickInventoryCooling(PlayerTickEvent.Post event) {
+        Player player = event.getEntity();
+        if (player.level().isClientSide() || player.tickCount % 60 != 0) {
+            return;
+        }
+        int selectedSlot = player.getInventory().getSelectedSlot();
+        int size = player.getInventory().getContainerSize();
+        for (int i = 0; i < size; i++) {
+            if (i == selectedSlot) {
+                continue;
+            }
+            ItemStack stack = player.getInventory().getItem(i);
+            if (stack.isEmpty() || stack == player.getOffhandItem()) {
+                continue;
+            }
+            ForgingState st = stack.get(EarthCoreComponents.FORGING_STATE.get());
+            if (st != null && st.temperatureK() > ForgingState.AMBIENT_TEMP_K) {
+                stack.set(EarthCoreComponents.FORGING_STATE.get(),
+                        EarthCoreApi.forgingCraft().cool(st, ForgingState.AMBIENT_TEMP_K, 0.05D));
+            }
+        }
     }
 
     public static void onLivingIncomingDamage(LivingIncomingDamageEvent event) {

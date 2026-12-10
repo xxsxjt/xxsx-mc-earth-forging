@@ -206,6 +206,33 @@ public final class QuenchTroughBlock extends HorizontalDirectionalBlock implemen
                 }
                 return InteractionResult.CONSUME;
             }
+            // Rinse-cool an already-quenched hot blade (e.g. 820 K Lava-quenched weapon) without losing its quench trait
+            if (ForgingDisciplineMath.canRinseCool(existing, current.getSerializedName())) {
+                if (level instanceof ServerLevel serverLevel) {
+                    ForgingState cooled = existing.withTemperature(ForgingDisciplineMath.RINSED_TEMP_K);
+                    if (stack.getCount() <= 1) {
+                        stack.set(EarthCoreComponents.FORGING_STATE.get(), cooled);
+                    } else {
+                        ItemStack single = stack.copyWithCount(1);
+                        single.set(EarthCoreComponents.FORGING_STATE.get(), cooled);
+                        stack.shrink(1);
+                        if (!player.getInventory().add(single)) {
+                            player.drop(single, false);
+                        }
+                    }
+                    serverLevel.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.85F, 1.15F);
+                    serverLevel.sendParticles(ParticleTypes.CLOUD,
+                            pos.getX() + 0.5D, pos.getY() + 0.95D, pos.getZ() + 0.5D,
+                            12, 0.22D, 0.16D, 0.22D, 0.03D);
+                    if (player instanceof ServerPlayer sp) {
+                        sp.sendSystemMessage(Component.translatable(
+                                "msg.earth_forging.trough.rinsed_cool",
+                                Component.translatable("msg.earth_core.forge.medium." + current.getSerializedName())
+                        ).withStyle(ChatFormatting.AQUA), true);
+                    }
+                }
+                return InteractionResult.SUCCESS;
+            }
             if (!existing.isHotForQuench()) {
                 if (player instanceof ServerPlayer sp) {
                     sp.sendSystemMessage(Component.translatable("msg.earth_forging.trough.too_cool", existing.temperatureK())

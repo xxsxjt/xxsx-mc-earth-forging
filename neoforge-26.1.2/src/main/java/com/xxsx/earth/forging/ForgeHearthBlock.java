@@ -321,6 +321,12 @@ public final class ForgeHearthBlock extends HorizontalDirectionalBlock implement
             extracted = hbe.getDisplayWorkpiece().copy();
             hbe.setItem(0, ItemStack.EMPTY);
             hbe.resetSmeltProgress();
+            // Auto-promote reusable Crucible Pot from slot 1 back to slot 0 so it stays seated & ready for the next ingot
+            ItemStack secondary = hbe.getSecondaryDisplayItem();
+            if (secondary.is(EarthForging.CRUCIBLE_POT.get())) {
+                hbe.setItem(0, secondary.copyWithCount(1));
+                hbe.setItem(1, ItemStack.EMPTY);
+            }
         } else {
             extracted = hbe.getSecondaryDisplayItem().copy();
             hbe.setItem(1, ItemStack.EMPTY);
@@ -356,6 +362,12 @@ public final class ForgeHearthBlock extends HorizontalDirectionalBlock implement
         int heat = state.getValue(HEAT_LEVEL);
         if (heat <= 0) {
             return;
+        }
+        if (random.nextDouble() < 0.10D) {
+            level.playLocalSound(
+                    pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D,
+                    SoundEvents.BLASTFURNACE_FIRE_CRACKLE, SoundSource.BLOCKS,
+                    0.45F + 0.15F * heat, 0.90F + random.nextFloat() * 0.20F, false);
         }
         if (random.nextInt(Math.max(1, 5 - heat)) == 0) {
             double x = pos.getX() + 0.25D + random.nextDouble() * 0.5D;

@@ -26,7 +26,7 @@ import org.slf4j.LoggerFactory;
 @Mod(EarthForging.MODID)
 public final class EarthForging {
     public static final String MODID = "earth_forging";
-    public static final String VERSION = "0.7.5";
+    public static final String VERSION = "0.7.6";
     public static final Logger LOGGER = LoggerFactory.getLogger(MODID);
 
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MODID);
@@ -49,7 +49,11 @@ public final class EarthForging {
                             .strength(3.0F, 6.0F)
                             .requiresCorrectToolForDrops()
                             .sound(SoundType.METAL).noOcclusion()
-                            .lightLevel(st -> st.getValue(QuenchTroughBlock.MEDIUM) == QuenchTroughBlock.Medium.LAVA ? 14 : 0));
+                            .lightLevel(st -> switch (st.getValue(QuenchTroughBlock.MEDIUM)) {
+                                case LAVA -> 14;
+                                case HOLY_WATER, LIQUID_AETHER, SPIRIT_SPRING, RESONANT_FLUX -> 7;
+                                default -> 0;
+                            }));
     public static final DeferredItem<BlockItem> QUENCH_TROUGH_ITEM = ITEMS.registerSimpleBlockItem(QUENCH_TROUGH);
 
     public static final DeferredBlock<WorkshopBlocks.BellowsBlock> BELLOWS_BLOCK =
@@ -141,6 +145,7 @@ public final class EarthForging {
         NeoForge.EVENT_BUS.addListener(ForgingWorldRuntime::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(ForgingWorldRuntime::onRightClickItem);
         NeoForge.EVENT_BUS.addListener(ForgingWorldRuntime::onLivingIncomingDamage);
+        NeoForge.EVENT_BUS.addListener(ForgingWorldRuntime::onPlayerTickInventoryCooling);
         if (FMLEnvironment.getDist() == Dist.CLIENT) {
             EarthForgingClient.register(modEventBus);
         }

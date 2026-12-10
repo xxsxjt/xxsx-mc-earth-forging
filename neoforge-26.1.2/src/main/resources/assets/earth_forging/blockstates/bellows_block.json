@@ -1,18 +1,33 @@
 {
   "variants": {
-    "facing=north": {
+    "facing=north,compressed=false": {
       "model": "earth_forging:block/bellows_block"
     },
-    "facing=east": {
+    "facing=north,compressed=true": {
+      "model": "earth_forging:block/bellows_block_compressed"
+    },
+    "facing=east,compressed=false": {
       "model": "earth_forging:block/bellows_block",
       "y": 90
     },
-    "facing=south": {
+    "facing=east,compressed=true": {
+      "model": "earth_forging:block/bellows_block_compressed",
+      "y": 90
+    },
+    "facing=south,compressed=false": {
       "model": "earth_forging:block/bellows_block",
       "y": 180
     },
-    "facing=west": {
+    "facing=south,compressed=true": {
+      "model": "earth_forging:block/bellows_block_compressed",
+      "y": 180
+    },
+    "facing=west,compressed=false": {
       "model": "earth_forging:block/bellows_block",
+      "y": 270
+    },
+    "facing=west,compressed=true": {
+      "model": "earth_forging:block/bellows_block_compressed",
       "y": 270
     }
   }

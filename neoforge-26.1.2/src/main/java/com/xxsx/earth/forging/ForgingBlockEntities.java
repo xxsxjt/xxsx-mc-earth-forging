@@ -251,6 +251,23 @@ public final class ForgingBlockEntities {
                     be.smeltTicks = Math.max(0, be.smeltTicks - 2);
                     if (be.smeltTicks == 0) be.syncToClient();
                 }
+                // Gradually air-cool hot workpieces resting on a cold forge grate
+                ItemStack coldPrimary = be.items.get(0);
+                if (!coldPrimary.isEmpty() && !coldPrimary.is(EarthForging.CRUCIBLE_POT.get())) {
+                    be.heatTickCounter++;
+                    if (be.heatTickCounter >= 10) {
+                        be.heatTickCounter = 0;
+                        ForgingState cur = coldPrimary.get(EarthCoreComponents.FORGING_STATE.get());
+                        if (cur != null && cur.temperatureK() > ForgingState.AMBIENT_TEMP_K) {
+                            int cooledTemp = ForgingDisciplineMath.coolTempBy(cur.temperatureK(), 25, ForgingState.AMBIENT_TEMP_K);
+                            coldPrimary.set(EarthCoreComponents.FORGING_STATE.get(), cur.withTemperature(cooledTemp));
+                            if (level instanceof ServerLevel sl && cooledTemp >= 420) {
+                                sl.sendParticles(ParticleTypes.SMOKE, pos.getX() + 0.5, pos.getY() + 1.05, pos.getZ() + 0.5, 1, 0.12, 0.04, 0.12, 0.01);
+                            }
+                            be.syncToClient();
+                        }
+                    }
+                }
                 return;
             }
 

@@ -35,6 +35,8 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.redstone.Orientation;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -63,21 +65,29 @@ public final class WorkshopBlocks {
 
     public static final class BellowsBlock extends Block {
         public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
-        private static final VoxelShape SHAPE = Block.box(1.5D, 0.0D, 0.0D, 14.5D, 13.0D, 16.0D);
+        public static final BooleanProperty COMPRESSED = BooleanProperty.create("compressed");
+        private static final VoxelShape SHAPE_NS = Block.box(1.5D, 0.0D, 0.0D, 14.5D, 13.0D, 16.0D);
+        private static final VoxelShape SHAPE_EW = Block.box(0.0D, 0.0D, 1.5D, 16.0D, 13.0D, 14.5D);
+        private static final VoxelShape SHAPE_NS_COMPRESSED = Block.box(1.5D, 0.0D, 0.0D, 14.5D, 9.5D, 16.0D);
+        private static final VoxelShape SHAPE_EW_COMPRESSED = Block.box(0.0D, 0.0D, 1.5D, 16.0D, 9.5D, 14.5D);
 
         public BellowsBlock(Properties props) {
             super(props);
-            this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH));
+            this.registerDefaultState(this.stateDefinition.any()
+                    .setValue(FACING, Direction.NORTH)
+                    .setValue(COMPRESSED, false));
         }
 
         @Override
         protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-            builder.add(FACING);
+            builder.add(FACING, COMPRESSED);
         }
 
         @Override
         public BlockState getStateForPlacement(BlockPlaceContext context) {
-            return this.defaultBlockState().setValue(FACING, context.getHorizontalDirection());
+            return this.defaultBlockState()
+                    .setValue(FACING, context.getHorizontalDirection())
+                    .setValue(COMPRESSED, false);
         }
 
         @Override
@@ -92,12 +102,32 @@ public final class WorkshopBlocks {
 
         @Override
         protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-            return SHAPE;
+            boolean ew = state.getValue(FACING).getAxis() == Direction.Axis.X;
+            boolean compressed = state.getValue(COMPRESSED);
+            if (compressed) {
+                return ew ? SHAPE_EW_COMPRESSED : SHAPE_NS_COMPRESSED;
+            }
+            return ew ? SHAPE_EW : SHAPE_NS;
+        }
+
+        private void triggerPumpAnimation(Level level, BlockPos pos, BlockState state) {
+            if (!state.getValue(COMPRESSED)) {
+                level.setBlock(pos, state.setValue(COMPRESSED, true), Block.UPDATE_ALL);
+            }
+            level.scheduleTick(pos, this, 6);
+        }
+
+        @Override
+        protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+            if (state.getValue(COMPRESSED)) {
+                level.setBlock(pos, state.setValue(COMPRESSED, false), Block.UPDATE_ALL);
+            }
         }
 
         @Override
         protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
             if (level.isClientSide()) return InteractionResult.SUCCESS;
+            triggerPumpAnimation(level, pos, state);
             Direction preferred = state.getValue(FACING);
             Direction[] order = new Direction[]{preferred, preferred.getClockWise(), preferred.getCounterClockWise(), preferred.getOpposite()};
             for (Direction dir : order) {
@@ -149,6 +179,7 @@ public final class WorkshopBlocks {
                     if (LAST_REDSTONE_STOKED.size() > 512) {
                         LAST_REDSTONE_STOKED.clear();
                     }
+                    triggerPumpAnimation(sl, pos, state);
                     if (sl.getBlockEntity(target) instanceof ForgingBlockEntities.ForgeHearthBlockEntity hbe) {
                         hbe.consumeFuelTicks(BELLOWS_FUEL_DRAIN_TICKS / 2);
                         hbe.boostWorkpieceTemp(120);
@@ -162,7 +193,10 @@ public final class WorkshopBlocks {
 
     public static final class SmithingAnvilStationBlock extends Block implements EntityBlock {
         public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
-        private static final VoxelShape SHAPE = Block.box(0.5D, 0.0D, 2.0D, 15.5D, 15.5D, 14.0D);
+        private static final VoxelShape SHAPE_NORTH = Block.box(0.0D, 0.0D, 1.6D, 15.5D, 15.5D, 14.4D);
+        private static final VoxelShape SHAPE_SOUTH = Block.box(0.5D, 0.0D, 1.6D, 16.0D, 15.5D, 14.4D);
+        private static final VoxelShape SHAPE_EAST  = Block.box(1.6D, 0.0D, 0.0D, 14.4D, 15.5D, 15.5D);
+        private static final VoxelShape SHAPE_WEST  = Block.box(1.6D, 0.0D, 0.5D, 14.4D, 15.5D, 16.0D);
 
         public SmithingAnvilStationBlock(Properties props) {
             super(props);
@@ -191,7 +225,12 @@ public final class WorkshopBlocks {
 
         @Override
         protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-            return SHAPE;
+            return switch (state.getValue(FACING)) {
+                case SOUTH -> SHAPE_SOUTH;
+                case EAST -> SHAPE_EAST;
+                case WEST -> SHAPE_WEST;
+                default -> SHAPE_NORTH;
+            };
         }
 
         @Override
@@ -534,7 +573,10 @@ public final class WorkshopBlocks {
 
     public static final class GrindstoneWheelBlock extends Block implements EntityBlock {
         public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
-        private static final VoxelShape SHAPE = Block.box(1.5D, 0.0D, 1.5D, 14.5D, 15.8D, 14.5D);
+        private static final VoxelShape SHAPE_NORTH = Block.box(0.8D, 0.0D, 1.5D, 16.0D, 15.8D, 14.5D);
+        private static final VoxelShape SHAPE_SOUTH = Block.box(0.0D, 0.0D, 1.5D, 15.2D, 15.8D, 14.5D);
+        private static final VoxelShape SHAPE_EAST  = Block.box(1.5D, 0.0D, 0.8D, 14.5D, 15.8D, 16.0D);
+        private static final VoxelShape SHAPE_WEST  = Block.box(1.5D, 0.0D, 0.0D, 14.5D, 15.8D, 15.2D);
 
         public GrindstoneWheelBlock(Properties props) {
             super(props);
@@ -563,7 +605,12 @@ public final class WorkshopBlocks {
 
         @Override
         protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-            return SHAPE;
+            return switch (state.getValue(FACING)) {
+                case SOUTH -> SHAPE_SOUTH;
+                case EAST -> SHAPE_EAST;
+                case WEST -> SHAPE_WEST;
+                default -> SHAPE_NORTH;
+            };
         }
 
         @Override

@@ -83,8 +83,10 @@ public final class ForgingWorkshopBlockEntityRenderer<T extends AbstractWorkshop
 
         if (!secondary.isEmpty()) {
             itemModelResolver.updateForTopItem(state.secondaryItem, secondary, ItemDisplayContext.FIXED, be.getLevel(), null, seed + 17);
+            state.secondaryIsCrucible = secondary.is(EarthForging.CRUCIBLE_POT.get());
         } else {
             state.secondaryItem.clear();
+            state.secondaryIsCrucible = false;
         }
 
         state.workpieceTempK = be.getWorkpieceTempK();
@@ -162,12 +164,18 @@ public final class ForgingWorkshopBlockEntityRenderer<T extends AbstractWorkshop
             }
         }
         if (!state.secondaryItem.isEmpty()) {
-            // Smelting iron ingot/raw iron tucked centered at the mouth of the crucible, gently sinking as it melts
-            float sink = Mth.clamp(state.progressRatio, 0.0F, 1.0F) * 0.10F;
             poseStack.pushPose();
-            poseStack.translate(0.0F, 1.24F - sink, 0.03F);
-            poseStack.mulPose(Axis.ZP.rotationDegrees(16.0F));
-            poseStack.scale(0.32F, 0.32F, 0.32F);
+            if (state.secondaryIsCrucible) {
+                // Finished smelting: set the reusable Crucible Pot cleanly onto the grate beside the glowing billet
+                poseStack.translate(-0.24F, 1.00F, -0.06F);
+                poseStack.scale(0.42F, 0.42F, 0.42F);
+            } else {
+                // Smelting iron ingot/raw iron tucked centered at the mouth of the crucible, gently sinking as it melts
+                float sink = Mth.clamp(state.progressRatio, 0.0F, 1.0F) * 0.10F;
+                poseStack.translate(0.0F, 1.24F - sink, 0.03F);
+                poseStack.mulPose(Axis.ZP.rotationDegrees(16.0F));
+                poseStack.scale(0.32F, 0.32F, 0.32F);
+            }
             state.secondaryItem.submit(poseStack, collector, light, OverlayTexture.NO_OVERLAY, 0);
             poseStack.popPose();
         }
@@ -280,6 +288,7 @@ public final class ForgingWorkshopBlockEntityRenderer<T extends AbstractWorkshop
         public StationKind kind = StationKind.HEARTH;
         public Direction facing = Direction.NORTH;
         public boolean primaryIsCrucible = false;
+        public boolean secondaryIsCrucible = false;
         public int workpieceTempK = 293;
         public float progressRatio = 0.0F;
         public boolean hasFlux = false;
