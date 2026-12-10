@@ -1,5 +1,6 @@
 package com.xxsx.earth.forging;
 
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import com.xxsx.earth.core.api.v1.EarthCoreApi;
 import com.xxsx.earth.core.component.EarthCoreComponents;
 import com.xxsx.earth.core.forging.ForgingCraftEngine;
@@ -194,6 +195,22 @@ public final class WorkshopBlocks {
             }
             super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
         }
+        @Override
+        protected boolean hasAnalogOutputSignal(BlockState state) {
+            return true;
+        }
+
+        @Override
+        protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, Direction direction) {
+            if (level.getBlockEntity(pos) instanceof ForgingBlockEntities.SmithingAnvilStationBlockEntity anvil) {
+                if (anvil.isEmpty()) return 0;
+                int tempK = anvil.getWorkpieceTempK();
+                if (tempK >= 1120 && tempK <= 1420) return 15;
+                return Math.max(4, AbstractContainerMenu.getRedstoneSignalFromBlockEntity(anvil));
+            }
+            return 0;
+        }
+
 
         @Override
         protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
@@ -529,6 +546,19 @@ public final class WorkshopBlocks {
             }
             super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
         }
+        @Override
+        protected boolean hasAnalogOutputSignal(BlockState state) {
+            return true;
+        }
+
+        @Override
+        protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, Direction direction) {
+            if (level.getBlockEntity(pos) instanceof ForgingBlockEntities.GrindstoneWheelBlockEntity grind) {
+                return grind.isEmpty() ? 0 : 15;
+            }
+            return 0;
+        }
+
 
         @Override
         protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,

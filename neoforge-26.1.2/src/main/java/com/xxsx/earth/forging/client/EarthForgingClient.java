@@ -51,6 +51,12 @@ public final class EarthForgingClient {
             lines.add(Component.translatable("tooltip.earth_forging.whetstone").withStyle(ChatFormatting.GREEN));
         } else if (stack.is(EarthForging.ALLOY_BILLET.get()) || stack.is(EarthForging.DAMASCUS_BILLET.get())) {
             lines.add(Component.translatable("tooltip.earth_forging.alloy_billet").withStyle(ChatFormatting.GRAY));
+        } else if (stack.is(EarthForging.BELLOWS_BLOCK_ITEM.get())) {
+            lines.add(Component.translatable("tooltip.earth_forging.bellows").withStyle(ChatFormatting.GOLD));
+        } else if (stack.is(EarthForging.DAMASCUS_LONGSWORD.get())) {
+            lines.add(Component.translatable("tooltip.earth_forging.damascus_longsword").withStyle(ChatFormatting.AQUA));
+        } else if (stack.is(EarthForging.DAMASCUS_WAR_PICK.get())) {
+            lines.add(Component.translatable("tooltip.earth_forging.damascus_war_pick").withStyle(ChatFormatting.AQUA));
             appendWorkpieceMetrics(stack, lines, false);
         } else if (stack.is(EarthForging.DAMASCUS_LONGSWORD.get()) || stack.is(EarthForging.DAMASCUS_WAR_PICK.get())) {
             appendWorkpieceMetrics(stack, lines, true);

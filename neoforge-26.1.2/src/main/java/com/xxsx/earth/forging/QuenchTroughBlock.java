@@ -53,6 +53,21 @@ public final class QuenchTroughBlock extends HorizontalDirectionalBlock implemen
     public static final MapCodec<QuenchTroughBlock> CODEC = simpleCodec(QuenchTroughBlock::new);
     public static final EnumProperty<Medium> MEDIUM = EnumProperty.create("medium", Medium.class);
 
+
+    @Override
+    protected boolean hasAnalogOutputSignal(BlockState state) {
+        return true;
+    }
+
+    @Override
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, Direction direction) {
+        if (level.getBlockEntity(pos) instanceof ForgingBlockEntities.QuenchTroughBlockEntity trough) {
+            if (trough.isQuenchComplete()) return 15;
+            if (!trough.isEmpty()) return 10;
+        }
+        return state.getValue(MEDIUM) == Medium.EMPTY ? 0 : 5;
+    }
+
     public enum Medium implements StringRepresentable {
         EMPTY("empty"),
         WATER("water"),

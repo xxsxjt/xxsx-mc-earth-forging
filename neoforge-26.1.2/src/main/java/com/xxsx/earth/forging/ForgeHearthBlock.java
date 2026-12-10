@@ -1,5 +1,6 @@
 package com.xxsx.earth.forging;
 
+import net.minecraft.util.Mth;
 import com.mojang.serialization.MapCodec;
 import com.xxsx.earth.core.component.EarthCoreComponents;
 import com.xxsx.earth.core.forging.ForgingState;
@@ -94,6 +95,23 @@ public final class ForgeHearthBlock extends HorizontalDirectionalBlock implement
             level.updateNeighbourForOutputSignal(pos, this);
         }
         super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
+    }
+
+    @Override
+    protected boolean hasAnalogOutputSignal(BlockState state) {
+        return true;
+    }
+
+    @Override
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, Direction direction) {
+        if (level.getBlockEntity(pos) instanceof ForgingBlockEntities.ForgeHearthBlockEntity hearth) {
+            int tempK = hearth.getWorkpieceTempK();
+            if (tempK > 300) {
+                return Mth.clamp((int) Math.round(((tempK - 300.0D) / 1420.0D) * 14.0D) + 1, 1, 15);
+            }
+            return hearth.isEmpty() ? 0 : 1;
+        }
+        return 0;
     }
 
     @Override
