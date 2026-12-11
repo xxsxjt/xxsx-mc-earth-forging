@@ -8,7 +8,9 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ToolMaterial;
+import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.api.distmarker.Dist;
@@ -26,11 +28,16 @@ import org.slf4j.LoggerFactory;
 @Mod(EarthForging.MODID)
 public final class EarthForging {
     public static final String MODID = "earth_forging";
-    public static final String VERSION = "0.7.6";
+    public static final String VERSION = "0.8.0";
     public static final Logger LOGGER = LoggerFactory.getLogger(MODID);
 
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MODID);
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MODID);
+    public static final DeferredRegister<MenuType<?>> MENUS =
+            DeferredRegister.create(Registries.MENU, MODID);
+    public static final DeferredHolder<MenuType<?>, MenuType<SmithingAnvilMenu>> SMITHING_ANVIL_MENU =
+            MENUS.register("smithing_anvil", () -> IMenuTypeExtension.create(SmithingAnvilMenu::new));
+
     public static final DeferredRegister<CreativeModeTab> TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
 
@@ -139,6 +146,7 @@ public final class EarthForging {
     public EarthForging(IEventBus modEventBus) {
         BLOCKS.register(modEventBus);
         ITEMS.register(modEventBus);
+        MENUS.register(modEventBus);
         TABS.register(modEventBus);
         ForgingBlockEntities.BLOCK_ENTITY_TYPES.register(modEventBus);
         ForgingEnergyBridge.register();

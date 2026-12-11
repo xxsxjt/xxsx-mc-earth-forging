@@ -105,32 +105,36 @@ public final class ForgingWorldRuntime {
         if (!isDamascusSword && !isDamascusPick && (fs == null || !fs.quenched())) {
             return;
         }
+        ForgingMetallurgy.CombatProfile profile = ForgingMetallurgy.evaluateCombatProfile(fs);
         float mult = (isDamascusSword || isDamascusPick)
-                ? ForgingDisciplineMath.computeDamascusDamageMultiplier(fs)
-                : Math.max(1.0F, Math.min(1.22F, ForgingDisciplineMath.computeDamascusDamageMultiplier(fs)));
+                ? profile.damageMultiplier()
+                : Math.max(1.0F, Math.min(1.28F, profile.damageMultiplier()));
         LivingEntity victim = event.getEntity();
-        if (isDamascusPick && fs != null && fs.quenched()) {
-            int armor = victim.getArmorValue();
-            if (armor > 0) {
-                mult += Math.min(0.20F, armor * 0.01F);
+        // Tip strikes + War Pick geometry deliver real armor piercing against armored enemies
+        int armor = victim.getArmorValue();
+        if (armor > 0 && fs != null && fs.quenched()) {
+            float pierceScale = Math.min(1.0F, armor / 16.0F);
+            mult += profile.armorPierceBonus() * pierceScale;
+            if (isDamascusPick) {
+                mult += Math.min(0.18F, armor * 0.01F);
             }
         }
         if (fs != null && fs.quenched()) {
             String medium = fs.quenchMedium();
             if ("lava".equals(medium)) {
-                victim.igniteForSeconds(3.0F);
+                victim.igniteForSeconds("infernal_resonance".equals(profile.resonanceKey()) ? 5.0F : 3.0F);
                 if (victim.level() instanceof ServerLevel sl) {
                     sl.sendParticles(ParticleTypes.FLAME, victim.getX(), victim.getY() + 1.0, victim.getZ(), 8, 0.25, 0.35, 0.25, 0.04);
                 }
             } else if ("holy_water".equals(medium) && victim.is(EntityTypeTags.UNDEAD)) {
-                mult += 0.22F;
+                mult += "holy_resonance".equals(profile.resonanceKey()) ? 0.34F : 0.22F;
                 if (victim.level() instanceof ServerLevel sl) {
                     sl.sendParticles(ParticleTypes.ENCHANT, victim.getX(), victim.getY() + 1.0, victim.getZ(), 12, 0.3, 0.4, 0.3, 0.06);
                 }
             } else if ("spirit_spring".equals(medium) || "liquid_aether".equals(medium) || "resonant_flux".equals(medium)) {
-                victim.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 50, 0));
+                victim.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 55, 0));
                 if (victim.level() instanceof ServerLevel sl) {
-                    sl.sendParticles(ParticleTypes.END_ROD, victim.getX(), victim.getY() + 1.0, victim.getZ(), 7, 0.25, 0.35, 0.25, 0.03);
+                    sl.sendParticles(ParticleTypes.END_ROD, victim.getX(), victim.getY() + 1.0, victim.getZ(), 8, 0.25, 0.35, 0.25, 0.03);
                 }
             }
             if (fs.structuralStress() <= 35 && fs.foldingCount() >= 4 && victim.level() instanceof ServerLevel sl) {
@@ -141,8 +145,20 @@ public final class ForgingWorldRuntime {
                 }
             }
         }
-        if (Math.abs(mult - 1.0F) > 0.001F) {
-            event.setAmount(event.getAmount() * mult);
+        float nextAmount = event.getAmount() * mult + (fs != null && fs.quenched() ? profile.arcanePulseDamage() : 0.0F);
+        if (Math.abs(nextAmount - event.getAmount()) > 0.001F) {
+            event.setAmount(nextAmount);
+        }
+        // Spine toughness durability save vs. Cast-Iron / untempered brittleness chip!
+        if (attacker instanceof ServerPlayer sp && !sp.getAbilities().instabuild && weapon.isDamageableItem()) {
+            float roll = sp.getRandom().nextFloat();
+            if (profile.brittleChipChance() > 0.02F && roll < profile.brittleChipChance()) {
+                weapon.hurtAndBreak(2, sp, EquipmentSlot.MAINHAND);
+                sp.level().playSound(null, sp.blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 0.35F, 1.7F);
+                sp.sendSystemMessage(Component.translatable("message.earth_forging.blade_brittle_chip").withStyle(ChatFormatting.RED), true);
+            } else if (profile.durabilitySaveChance() > 0.05F && weapon.getDamageValue() > 0 && roll > (1.0F - profile.durabilitySaveChance())) {
+                weapon.setDamageValue(Math.max(0, weapon.getDamageValue() - 1));
+            }
         }
     }
 

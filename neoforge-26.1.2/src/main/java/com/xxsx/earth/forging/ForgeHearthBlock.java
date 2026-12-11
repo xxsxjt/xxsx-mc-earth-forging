@@ -7,6 +7,8 @@ import com.xxsx.earth.core.forging.ForgingState;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import java.util.Map;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -142,6 +144,50 @@ public final class ForgeHearthBlock extends HorizontalDirectionalBlock implement
             return InteractionResult.SUCCESS;
         }
 
+        // 1b. If a Crucible is seated on a lit hearth (HEAT >= 2) and player holds a crucible ingredient:
+        // - Non-fuel metals/gems/flux always charge the crucible
+        // - Coal/Charcoal/Blaze Powder charges carbon/blaze into the crucible when crucible already has a metal charge (or player sneaks)
+        if (current >= 2 && level.getBlockEntity(pos) instanceof ForgingBlockEntities.ForgeHearthBlockEntity hbePre
+                && hbePre.hasCrucibleLoaded()) {
+            String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+            boolean isDualFuel = stack.is(Items.COAL) || stack.is(Items.CHARCOAL) || stack.is(Items.BLAZE_POWDER);
+            if (ForgingMetallurgy.isCrucibleIngredient(itemId)
+                    && (!isDualFuel || !hbePre.crucibleCharges().isEmpty() || player.isShiftKeyDown())) {
+                if (hbePre.crucibleCharges().size() >= ForgingMetallurgy.MAX_CRUCIBLE_CHARGES) {
+                    if (player instanceof ServerPlayer sp) {
+                        sp.sendSystemMessage(Component.translatable("msg.earth_forging.hearth.crucible_full",
+                                ForgingMetallurgy.MAX_CRUCIBLE_CHARGES).withStyle(ChatFormatting.YELLOW), true);
+                    }
+                    return InteractionResult.CONSUME;
+                }
+                if (level instanceof ServerLevel serverLevel) {
+                    hbePre.addCrucibleCharge(itemId, stack);
+                    if (!player.getAbilities().instabuild) {
+                        stack.shrink(1);
+                    }
+                    serverLevel.playSound(null, pos, SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.75F, 1.15F);
+                    serverLevel.sendParticles(ParticleTypes.LAVA, pos.getX() + 0.5, pos.getY() + 1.08, pos.getZ() + 0.5, 4, 0.15, 0.08, 0.15, 0.02);
+                    if (player instanceof ServerPlayer sp) {
+                        Map<String, Integer> preview = hbePre.previewCrucibleAlloy();
+                        ForgingMetallurgy.AlloyClass cls = ForgingMetallurgy.classify(preview, 0);
+                        boolean needsWhite = ForgingMetallurgy.requiresWhiteHeatWithoutGold(hbePre.crucibleCharges()) && current < 3;
+                        if (needsWhite) {
+                            sp.sendSystemMessage(Component.translatable("msg.earth_forging.hearth.crucible_need_white_heat",
+                                    hbePre.crucibleCharges().size(), ForgingMetallurgy.MAX_CRUCIBLE_CHARGES,
+                                    Component.translatable(cls.translationKey()),
+                                    ForgingMetallurgy.formatTopFormula(preview)).withStyle(ChatFormatting.RED), true);
+                        } else {
+                            sp.sendSystemMessage(Component.translatable("msg.earth_forging.hearth.crucible_charged",
+                                    hbePre.crucibleCharges().size(), ForgingMetallurgy.MAX_CRUCIBLE_CHARGES,
+                                    Component.translatable(cls.translationKey()),
+                                    ForgingMetallurgy.formatTopFormula(preview)).withStyle(ChatFormatting.GOLD), true);
+                        }
+                    }
+                }
+                return InteractionResult.SUCCESS;
+            }
+        }
+
         // 2. Fueling / igniting hearth
         int target = -1;
         boolean consumeOne = false;
@@ -192,9 +238,8 @@ public final class ForgeHearthBlock extends HorizontalDirectionalBlock implement
             return InteractionResult.TRY_WITH_EMPTY_HAND;
         }
 
-        // 4. Load Iron Ingot / Raw Iron into an already placed Crucible on the hearth
-        if (hbe.hasCrucibleLoaded() && hbe.getSecondaryDisplayItem().isEmpty()
-                && (stack.is(Items.IRON_INGOT) || stack.is(Items.RAW_IRON))) {
+        // 4. Attempting to charge crucible while hearth heat < 2
+        if (hbe.hasCrucibleLoaded() && ForgingMetallurgy.isCrucibleIngredient(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString())) {
             if (current < 2) {
                 if (player instanceof ServerPlayer sp) {
                     sp.sendSystemMessage(Component.translatable("msg.earth_forging.hearth.crucible_need_heat")
@@ -202,20 +247,6 @@ public final class ForgeHearthBlock extends HorizontalDirectionalBlock implement
                 }
                 return InteractionResult.CONSUME;
             }
-            if (level instanceof ServerLevel serverLevel) {
-                hbe.setItem(1, stack.copyWithCount(1));
-                hbe.resetSmeltProgress();
-                if (!player.getAbilities().instabuild) {
-                    stack.shrink(1);
-                }
-                serverLevel.playSound(null, pos, SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.75F, 1.15F);
-                serverLevel.sendParticles(ParticleTypes.LAVA, pos.getX() + 0.5, pos.getY() + 1.08, pos.getZ() + 0.5, 4, 0.15, 0.08, 0.15, 0.02);
-                if (player instanceof ServerPlayer sp) {
-                    sp.sendSystemMessage(Component.translatable("msg.earth_forging.hearth.crucible_smelting")
-                            .withStyle(ChatFormatting.GOLD), true);
-                }
-            }
-            return InteractionResult.SUCCESS;
         }
 
         // 5. Place Refractory Crucible onto empty hearth coal bed
@@ -320,7 +351,7 @@ public final class ForgeHearthBlock extends HorizontalDirectionalBlock implement
         if (!hbe.getDisplayWorkpiece().isEmpty()) {
             extracted = hbe.getDisplayWorkpiece().copy();
             hbe.setItem(0, ItemStack.EMPTY);
-            hbe.resetSmeltProgress();
+            hbe.clearCrucibleCharges();
             // Auto-promote reusable Crucible Pot from slot 1 back to slot 0 so it stays seated & ready for the next ingot
             ItemStack secondary = hbe.getSecondaryDisplayItem();
             if (secondary.is(EarthForging.CRUCIBLE_POT.get())) {

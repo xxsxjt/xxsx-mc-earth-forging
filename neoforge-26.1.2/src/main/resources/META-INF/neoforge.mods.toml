@@ -4,7 +4,7 @@ license="AGPL-3.0-only"
 
 [[mods]]
 modId="earth_forging"
-version = "0.7.6"
+version = "0.8.0"
 displayName="地球：锻造学 (Earth: Forging)"
 description='''地球系列的独立锻造与冶金学科：锻造火炉、淬火槽、锻造锤、铁匠钳、磨刀石、合金锻胚、分区锤击与跨学科灵泉/以太/圣水/谐振流体淬火。
 Standalone Forging & Metallurgy discipline for the Earth series: forge hearth, quench trough, forging hammer, smithing tongs, whetstone, alloy billet, zone hammering, and cross-domain fluid quenching.'''

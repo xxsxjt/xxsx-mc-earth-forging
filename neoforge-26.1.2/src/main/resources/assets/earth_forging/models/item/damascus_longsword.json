@@ -1,6 +1,7 @@
 {
   "parent": "minecraft:item/handheld",
   "textures": {
-    "layer0": "earth_forging:item/damascus_longsword"
+    "layer0": "earth_forging:item/damascus_longsword_blade",
+    "layer1": "earth_forging:item/damascus_longsword_hilt"
   }
 }

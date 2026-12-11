@@ -121,6 +121,13 @@ public final class ForgingItems {
 
     public static final class DamascusLongswordItem extends Item {
         public DamascusLongswordItem(Properties properties) { super(properties); }
+        @Override
+        public Component getName(ItemStack stack) {
+            ForgingState fs = stack.get(EarthCoreComponents.FORGING_STATE.get());
+            if (fs == null) return super.getName(stack);
+            ForgingMetallurgy.AlloyClass cls = ForgingMetallurgy.classify(fs);
+            return Component.translatable("item.earth_forging.dynamic_longsword", Component.translatable(cls.translationKey()));
+        }
 
         @Override
         public InteractionResult use(Level level, Player player, InteractionHand hand) {
@@ -128,8 +135,8 @@ public final class ForgingItems {
             ItemStack stack = player.getItemInHand(hand);
             if (!level.isClientSide() && level instanceof ServerLevel sl) {
                 ForgingState fs = stack.get(EarthCoreComponents.FORGING_STATE.get());
-                float mult = ForgingDisciplineMath.computeDamascusDamageMultiplier(fs);
-                float baseDmg = 6.5F * mult;
+                ForgingMetallurgy.CombatProfile profile = ForgingMetallurgy.evaluateCombatProfile(fs);
+                float baseDmg = 6.5F * profile.damageMultiplier() + profile.arcanePulseDamage();
                 String medium = fs != null && fs.quenched() ? fs.quenchMedium() : "none";
                 AABB sweepBox = player.getBoundingBox().inflate(3.8D, 1.5D, 3.8D);
                 List<LivingEntity> targets = sl.getEntitiesOfClass(LivingEntity.class, sweepBox, e -> isHostileTarget(e, player));
@@ -164,6 +171,13 @@ public final class ForgingItems {
 
     public static final class DamascusWarPickItem extends Item {
         public DamascusWarPickItem(Properties properties) { super(properties); }
+        @Override
+        public Component getName(ItemStack stack) {
+            ForgingState fs = stack.get(EarthCoreComponents.FORGING_STATE.get());
+            if (fs == null) return super.getName(stack);
+            ForgingMetallurgy.AlloyClass cls = ForgingMetallurgy.classify(fs);
+            return Component.translatable("item.earth_forging.dynamic_war_pick", Component.translatable(cls.translationKey()));
+        }
 
         @Override
         public InteractionResult use(Level level, Player player, InteractionHand hand) {
@@ -171,7 +185,8 @@ public final class ForgingItems {
             ItemStack stack = player.getItemInHand(hand);
             if (!level.isClientSide() && level instanceof ServerLevel sl) {
                 ForgingState fs = stack.get(EarthCoreComponents.FORGING_STATE.get());
-                float mult = ForgingDisciplineMath.computeDamascusDamageMultiplier(fs);
+                ForgingMetallurgy.CombatProfile profile = ForgingMetallurgy.evaluateCombatProfile(fs);
+                float mult = profile.damageMultiplier();
                 String medium = fs != null && fs.quenched() ? fs.quenchMedium() : "none";
                 Vec3 look = player.getLookAngle().normalize();
                 Vec3 center = player.position().add(look.scale(2.8D));
@@ -198,12 +213,26 @@ public final class ForgingItems {
 
     public static final class AlloyBilletItem extends Item {
         public AlloyBilletItem(Properties properties) { super(properties); }
+        @Override
+        public Component getName(ItemStack stack) {
+            ForgingState fs = stack.get(EarthCoreComponents.FORGING_STATE.get());
+            if (fs == null) return super.getName(stack);
+            ForgingMetallurgy.AlloyClass cls = ForgingMetallurgy.classify(fs);
+            return Component.translatable("item.earth_forging.dynamic_billet", Component.translatable(cls.translationKey()));
+        }
     }
     public static final class CruciblePotItem extends Item {
         public CruciblePotItem(Properties properties) { super(properties); }
     }
     public static final class DamascusBilletItem extends Item {
         public DamascusBilletItem(Properties properties) { super(properties); }
+        @Override
+        public Component getName(ItemStack stack) {
+            ForgingState fs = stack.get(EarthCoreComponents.FORGING_STATE.get());
+            if (fs == null) return super.getName(stack);
+            ForgingMetallurgy.AlloyClass cls = ForgingMetallurgy.classify(fs);
+            return Component.translatable("item.earth_forging.dynamic_folded_billet", Component.translatable(cls.translationKey()));
+        }
     }
     public static final class FluxPowderItem extends Item {
         public FluxPowderItem(Properties properties) { super(properties); }

@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import javax.imageio.ImageIO;
 import com.xxsx.earth.core.forging.ForgingState;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -18,7 +19,7 @@ class ForgingCraftQualityTest {
         assertTrue(Files.isDirectory(itemDir));
         try (var stream = Files.list(itemDir)) {
             var pngs = stream.filter(p -> p.toString().endsWith(".png")).toList();
-            assertEquals(10, pngs.size(), "Must have all 10 hand-crafted item textures");
+            assertEquals(14, pngs.size(), "Must have all 14 hand-crafted item & split-layer textures");
             for (Path p : pngs) {
                 BufferedImage img = ImageIO.read(p.toFile());
                 assertNotNull(img);
@@ -101,5 +102,83 @@ class ForgingCraftQualityTest {
         assertTrue(WorkshopBlocks.canGrindStress(rinsed), "Rinsed 310 K blade must now be ready for Grindstone");
         assertEquals(795, ForgingDisciplineMath.coolTempBy(820, 25, 293));
         assertEquals(293, ForgingDisciplineMath.coolTempBy(300, 25, 293));
+    }
+
+    @Test
+    void freeformCrucibleMetallurgyCoversAllNineAlloyPhasesAndCombatProfiles() {
+        // 1. Stoichiometry: Iron + Coal ratios -> Mild Steel / High-Carbon Steel / Brittle Cast Iron
+        var wrought = ForgingMetallurgy.computeCrucibleAlloy(List.of("minecraft:iron_ingot"));
+        assertEquals(ForgingMetallurgy.AlloyClass.WROUGHT_IRON, ForgingMetallurgy.classify(wrought, 0));
+
+        var mild = ForgingMetallurgy.computeCrucibleAlloy(List.of("minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:coal"));
+        assertEquals(ForgingMetallurgy.AlloyClass.MILD_STEEL, ForgingMetallurgy.classify(mild, 0));
+
+        var highC = ForgingMetallurgy.computeCrucibleAlloy(List.of("minecraft:iron_ingot", "minecraft:coal"));
+        assertEquals(ForgingMetallurgy.AlloyClass.HIGH_CARBON_STEEL, ForgingMetallurgy.classify(highC, 0));
+        // Damascus is earned ONLY by pattern-welding >= 4 folds on steel!
+        assertEquals(ForgingMetallurgy.AlloyClass.DAMASCUS_STEEL, ForgingMetallurgy.classify(highC, 4));
+
+        var castIron = ForgingMetallurgy.computeCrucibleAlloy(List.of("minecraft:iron_ingot", "minecraft:coal", "minecraft:coal"));
+        assertEquals(ForgingMetallurgy.AlloyClass.CAST_IRON, ForgingMetallurgy.classify(castIron, 0));
+
+        // 2. Non-ferrous & supernatural alloys
+        var bronze = ForgingMetallurgy.computeCrucibleAlloy(List.of("minecraft:copper_ingot", "minecraft:iron_ingot"));
+        assertEquals(ForgingMetallurgy.AlloyClass.BRONZE, ForgingMetallurgy.classify(bronze, 0));
+        assertTrue(ForgingMetallurgy.AlloyClass.BRONZE.sweetMinK() < ForgingMetallurgy.AlloyClass.HIGH_CARBON_STEEL.sweetMinK());
+
+        var gilded = ForgingMetallurgy.computeCrucibleAlloy(List.of("minecraft:iron_ingot", "minecraft:gold_ingot"));
+        assertEquals(ForgingMetallurgy.AlloyClass.GILDED_ALLOY, ForgingMetallurgy.classify(gilded, 0));
+
+        var netherite = ForgingMetallurgy.computeCrucibleAlloy(List.of("minecraft:iron_ingot", "minecraft:netherite_scrap"));
+        assertEquals(ForgingMetallurgy.AlloyClass.NETHERITE_METEOR, ForgingMetallurgy.classify(netherite, 0));
+        assertTrue(ForgingMetallurgy.requiresWhiteHeatWithoutGold(List.of("minecraft:iron_ingot", "minecraft:netherite_scrap")));
+        assertFalse(ForgingMetallurgy.requiresWhiteHeatWithoutGold(List.of("minecraft:iron_ingot", "minecraft:netherite_scrap", "minecraft:gold_ingot")));
+
+        var spirit = ForgingMetallurgy.computeCrucibleAlloy(List.of("minecraft:iron_ingot", "minecraft:amethyst_shard"));
+        assertEquals(ForgingMetallurgy.AlloyClass.SPIRIT_ALLOY, ForgingMetallurgy.classify(spirit, 0));
+
+        // 3. Alloy x Quench resonance & Tempering reduces brittleness
+        ForgingState untemperedCast = new ForgingState(castIron, 310, 1, 2, 1, true, "water", 0, false, 0, 70, 0);
+        ForgingState temperedNetherite = new ForgingState(netherite, 310, 6, 6, 5, true, "lava", 0, true, 2, 15, 6);
+        var castProfile = ForgingMetallurgy.evaluateCombatProfile(untemperedCast);
+        var netherProfile = ForgingMetallurgy.evaluateCombatProfile(temperedNetherite);
+        assertTrue(castProfile.brittleChipChance() >= 0.30F, "Untempered stressed Cast Iron must carry high brittle risk");
+        assertEquals("infernal_resonance", netherProfile.resonanceKey());
+        assertTrue(netherProfile.damageMultiplier() > 1.35F);
+        assertTrue(netherProfile.armorPierceBonus() > 0.12F);
+        assertTrue(netherProfile.durabilitySaveChance() > 0.25F);
+        assertEquals(0.0F, netherProfile.brittleChipChance(), 0.001F);
+
+        // 4. Dynamic tint shifts visibly when forging-hot
+        int coldTint = ForgingMetallurgy.computeAlloyTintArgb(new ForgingState(bronze, 300, 0, 0, 0, false, "none", 0, false, 0, 0, 0));
+        int hotTint = ForgingMetallurgy.computeAlloyTintArgb(new ForgingState(bronze, 1320, 0, 0, 0, false, "none", 0, false, 0, 0, 0));
+        assertNotEquals(coldTint, hotTint, "Incandescent heat must shift dynamic alloy tint");
+    }
+
+    @Test
+    void anvilMinigameAllFivePlansAreSolvableToPerfectAndRespectAlloySweetSpot() {
+        for (AnvilMinigameEngine.ForgePlan plan : AnvilMinigameEngine.ForgePlan.values()) {
+            List<AnvilMinigameEngine.HammerAction> seq = AnvilMinigameEngine.findPerfectSequence(plan, AnvilMinigameEngine.INITIAL_CURSOR);
+            assertFalse(seq.isEmpty(), "ForgePlan must be solvable to PERFECT: " + plan);
+            var session = AnvilMinigameEngine.SessionState.fresh(plan);
+            ForgingState fs = new ForgingState(Map.of("fe", 988, "c", 12), 1300, 0, 0, 0, false, "none", 0, false, 0, 0, 0);
+            for (AnvilMinigameEngine.HammerAction action : seq) {
+                var res = AnvilMinigameEngine.applyStrike(session, fs, action);
+                session = res.nextSession();
+                fs = res.nextForgingState();
+            }
+            assertEquals(AnvilMinigameEngine.FinishQuality.PERFECT, AnvilMinigameEngine.evaluateFinish(session),
+                    "Optimal sequence must evaluate to PERFECT for " + plan);
+        }
+
+        // Sweet-spot vs cold-work stress check
+        var hotState = new ForgingState(Map.of("fe", 988, "c", 12), 1240, 0, 0, 0, false, "none", 0, false, 0, 0, 0);
+        var coldState = new ForgingState(Map.of("fe", 988, "c", 12), 450, 0, 0, 0, false, "none", 0, false, 0, 0, 0);
+        var hotHit = AnvilMinigameEngine.applyStrike(AnvilMinigameEngine.SessionState.fresh(AnvilMinigameEngine.ForgePlan.FORGE_LONGSWORD), hotState, AnvilMinigameEngine.HammerAction.DRAW);
+        var coldHit = AnvilMinigameEngine.applyStrike(AnvilMinigameEngine.SessionState.fresh(AnvilMinigameEngine.ForgePlan.FORGE_LONGSWORD), coldState, AnvilMinigameEngine.HammerAction.DRAW);
+        assertTrue(hotHit.inSweetSpot());
+        assertEquals(0, hotHit.stressAdded());
+        assertTrue(coldHit.coldWorked());
+        assertEquals(16, coldHit.stressAdded());
     }
 }

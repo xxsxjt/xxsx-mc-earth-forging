@@ -10,6 +10,7 @@ import java.util.Map;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -279,8 +280,14 @@ public final class WorkshopBlocks {
                 return InteractionResult.CONSUME;
             }
 
-            // 2. Place a workpiece visibly onto the empty anvil face
+            // 2. Place a workpiece visibly onto the empty anvil face (Hammer opens interactive GUI even when empty)
             if (workpiece.isEmpty()) {
+                if (stack.is(EarthForging.FORGING_HAMMER.get())) {
+                    if (player instanceof ServerPlayer sp) {
+                        sp.openMenu(abe, pos);
+                    }
+                    return InteractionResult.SUCCESS;
+                }
                 if (ForgingWorldRuntime.isHeatableItem(stack)) {
                     ItemStack placed = stack.copyWithCount(1);
                     if (placed.get(EarthCoreComponents.FORGING_STATE.get()) == null) {
@@ -289,6 +296,7 @@ public final class WorkshopBlocks {
                     }
                     abe.setItem(0, placed);
                     abe.clearProgress();
+                    abe.autoSelectBestPlan();
                     if (!player.getAbilities().instabuild) {
                         stack.shrink(1);
                     }
@@ -298,12 +306,16 @@ public final class WorkshopBlocks {
                 return InteractionResult.TRY_WITH_EMPTY_HAND;
             }
 
-            // 3. Dust Flux Powder onto an Alloy Billet on the anvil
-            if (stack.is(EarthForging.FLUX_POWDER.get())
-                    && workpiece.is(EarthForging.ALLOY_BILLET.get())
-                    && !abe.hasFluxOverlay()) {
+            // 3. Dust Flux Powder OR mount any Alloy Ingredient onto a Billet for folding
+            String heldId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+            boolean isFoldableBillet = workpiece.is(EarthForging.ALLOY_BILLET.get()) || workpiece.is(EarthForging.DAMASCUS_BILLET.get());
+            if (isFoldableBillet && abe.getSecondaryDisplayItem().isEmpty()
+                    && (stack.is(EarthForging.FLUX_POWDER.get()) || ForgingMetallurgy.isCrucibleIngredient(heldId))) {
                 abe.setItem(1, stack.copyWithCount(1));
-                abe.setProgress(0, ForgingDisciplineMath.ANVIL_FOLD_HITS_REQUIRED, false);
+                abe.selectPlan(AnvilMinigameEngine.ForgePlan.FOLD_ALLOY);
+                if (stack.is(EarthForging.FLUX_POWDER.get())) {
+                    abe.setProgress(0, ForgingDisciplineMath.ANVIL_FOLD_HITS_REQUIRED, false);
+                }
                 if (!player.getAbilities().instabuild) {
                     stack.shrink(1);
                 }
@@ -312,7 +324,7 @@ public final class WorkshopBlocks {
                 return InteractionResult.SUCCESS;
             }
 
-            // 4. Mount Counterweight Pommel onto a quenched Damascus weapon on the anvil
+            // 4. Mount Counterweight Pommel onto a quenched weapon on the anvil
             if (stack.is(EarthForging.MASTERWORK_POMMEL.get())
                     && workpiece.isDamageableItem()
                     && !abe.hasPommelOverlay()) {
@@ -322,6 +334,7 @@ public final class WorkshopBlocks {
                     return InteractionResult.CONSUME;
                 }
                 abe.setItem(1, stack.copyWithCount(1));
+                abe.selectPlan(AnvilMinigameEngine.ForgePlan.RIVET_POMMEL);
                 abe.setProgress(0, ForgingDisciplineMath.ANVIL_POMMEL_HITS_REQUIRED, false);
                 if (!player.getAbilities().instabuild) {
                     stack.shrink(1);
@@ -331,8 +344,14 @@ public final class WorkshopBlocks {
                 return InteractionResult.SUCCESS;
             }
 
-            // 5. Physical multi-strike hammering with Forging Hammer
+            // 5. Forging Hammer: Normal click opens interactive TFC-style Smithing Anvil GUI; Sneak+Hammer performs quick in-world strike
             if (stack.is(EarthForging.FORGING_HAMMER.get())) {
+                if (!player.isShiftKeyDown()) {
+                    if (player instanceof ServerPlayer sp) {
+                        sp.openMenu(abe, pos);
+                    }
+                    return InteractionResult.SUCCESS;
+                }
                 return handleHammerStrike(sl, pos, abe, workpiece, player, hand, stack, hit);
             }
 
@@ -345,13 +364,16 @@ public final class WorkshopBlocks {
                 return InteractionResult.PASS;
             }
             if (level.isClientSide()) return InteractionResult.SUCCESS;
-            if (!abe.getDisplayWorkpiece().isEmpty()) {
+            // Sneak + Empty-Hand quick-extracts items; Normal Empty-Hand opens the interactive Smithing Anvil GUI
+            if (player.isShiftKeyDown() && (!abe.getDisplayWorkpiece().isEmpty() || !abe.getSecondaryDisplayItem().isEmpty())) {
                 boolean offhandTongs = player.getOffhandItem().is(EarthForging.SMITHING_TONGS.get());
                 retrieveAnvilContents((ServerLevel) level, pos, abe, player, offhandTongs, InteractionHand.OFF_HAND, player.getOffhandItem());
                 return InteractionResult.SUCCESS;
             }
-            player.sendOverlayMessage(Component.translatable("message.earth_forging.anvil_station_hint"));
-            return InteractionResult.CONSUME;
+            if (player instanceof ServerPlayer sp) {
+                sp.openMenu(abe, pos);
+            }
+            return InteractionResult.SUCCESS;
         }
 
         private static InteractionResult handleHammerStrike(

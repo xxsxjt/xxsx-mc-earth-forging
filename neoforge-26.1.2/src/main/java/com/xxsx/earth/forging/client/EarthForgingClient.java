@@ -6,6 +6,7 @@ import com.xxsx.earth.forging.EarthForging;
 import com.xxsx.earth.forging.ForgingAlloyCatalog;
 import com.xxsx.earth.forging.ForgingBlockEntities;
 import com.xxsx.earth.forging.ForgingDisciplineMath;
+import com.xxsx.earth.forging.ForgingMetallurgy;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.ChatFormatting;
@@ -13,19 +14,24 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 
 /**
- * Client-only hooks for Earth: Forging.
- * Registers all 4 physical workshop BlockEntityRenderers and provides complete metallurgy & usage tooltips
- * for every workshop station, tool, billet, Damascus weapon, and Vanilla forged blade.
+ * Client-only hooks for Earth: Forging v0.8.0.
+ * Registers all 4 physical workshop BlockEntityRenderers, the interactive Smithing Anvil screen,
+ * dynamic alloy+heat ItemTintSource, and complete composition/metallurgy tooltips.
  */
 public final class EarthForgingClient {
+
     private EarthForgingClient() {}
 
     public static void register(IEventBus modEventBus) {
         modEventBus.addListener(EarthForgingClient::registerBlockEntityRenderers);
+        modEventBus.addListener(EarthForgingClient::registerMenuScreens);
+        modEventBus.addListener(EarthForgingClient::registerItemTintSources);
         NeoForge.EVENT_BUS.addListener(EarthForgingClient::onItemTooltip);
     }
 
@@ -36,11 +42,18 @@ public final class EarthForgingClient {
         event.registerBlockEntityRenderer(ForgingBlockEntities.GRINDSTONE_WHEEL_BE.get(), ForgingWorkshopBlockEntityRenderer::new);
     }
 
+    private static void registerMenuScreens(RegisterMenuScreensEvent event) {
+        event.register(EarthForging.SMITHING_ANVIL_MENU.get(), SmithingAnvilScreen::new);
+    }
+
+    private static void registerItemTintSources(RegisterColorHandlersEvent.ItemTintSources event) {
+        event.register(EarthForging.id("alloy_tint"), AlloyTintSource.MAP_CODEC);
+    }
+
     private static void onItemTooltip(ItemTooltipEvent event) {
         ItemStack stack = event.getItemStack();
         List<Component> lines = event.getToolTip();
 
-        // 1. Station & Tool Usage Tooltips (clear, non-overlapping)
         if (stack.is(EarthForging.FORGE_HEARTH_ITEM.get())) {
             lines.add(Component.translatable("tooltip.earth_forging.forge_hearth").withStyle(ChatFormatting.GOLD));
         } else if (stack.is(EarthForging.BELLOWS_BLOCK_ITEM.get())) {
@@ -73,12 +86,11 @@ public final class EarthForgingClient {
             lines.add(Component.translatable("tooltip.earth_forging.damascus_war_pick").withStyle(ChatFormatting.AQUA));
         }
 
-        // 2. Dynamic Physical Metallurgy Telemetry (works for ALL billets, Damascus weapons, AND Vanilla forged weapons!)
-        boolean isDamascusWeapon = stack.is(EarthForging.DAMASCUS_LONGSWORD.get())
+        boolean isForgedWeapon = stack.is(EarthForging.DAMASCUS_LONGSWORD.get())
                 || stack.is(EarthForging.DAMASCUS_WAR_PICK.get());
         ForgingState fs = stack.get(EarthCoreComponents.FORGING_STATE.get());
-        if (fs != null || isDamascusWeapon) {
-            appendWorkpieceMetrics(fs, lines, isDamascusWeapon || (fs != null && fs.quenched() && stack.isDamageableItem()));
+        if (fs != null || isForgedWeapon) {
+            appendWorkpieceMetrics(fs, lines, isForgedWeapon || (fs != null && fs.quenched() && stack.isDamageableItem()));
         }
     }
 
@@ -93,16 +105,25 @@ public final class EarthForgingClient {
             return;
         }
 
-        // Line A: Temperature + Thermal Zone
+        ForgingMetallurgy.AlloyClass cls = ForgingMetallurgy.classify(fs);
+        ForgingMetallurgy.CombatProfile profile = ForgingMetallurgy.evaluateCombatProfile(fs);
+
+        // Line 1: Real Alloy Phase & Top-3 Elemental Formula
+        lines.add(Component.translatable("tooltip.earth_forging.alloy_header",
+                Component.translatable(cls.translationKey()),
+                ForgingMetallurgy.formatTopFormula(fs.alloyPermille())).withStyle(ChatFormatting.GOLD));
+
+        // Line 2: Temperature & Alloy-specific Sweet-Spot
         int tempK = fs.temperatureK();
-        boolean sweetSpot = tempK >= 1120 && tempK <= 1420;
-        boolean overheat = tempK >= 1550;
+        boolean sweetSpot = cls.isSweetSpot(tempK);
+        boolean overheat = cls.isOverheated(tempK);
         String tierKey = ForgingDisciplineMath.thermalTierKey(tempK);
         ChatFormatting tempColor = overheat
                 ? ChatFormatting.RED
-                : (sweetSpot ? ChatFormatting.GOLD : (tempK >= 900 ? ChatFormatting.YELLOW : (tempK >= 500 ? ChatFormatting.GRAY : ChatFormatting.DARK_GRAY)));
+                : (sweetSpot ? ChatFormatting.GOLD : (tempK >= cls.minForgeTempK() ? ChatFormatting.YELLOW : ChatFormatting.GRAY));
         if (sweetSpot) {
-            lines.add(Component.translatable("tooltip.earth_forging.state.temp_sweet", tempK).withStyle(ChatFormatting.GOLD));
+            lines.add(Component.translatable("tooltip.earth_forging.state.temp_sweet_alloy",
+                    tempK, cls.sweetMinK(), cls.sweetMaxK()).withStyle(ChatFormatting.GOLD));
         } else if (overheat) {
             lines.add(Component.translatable("tooltip.earth_forging.state.temp_overheat", tempK).withStyle(ChatFormatting.RED));
         } else {
@@ -110,7 +131,7 @@ public final class EarthForgingClient {
                     tempK, Component.translatable("tooltip.earth_forging.thermal." + tierKey)).withStyle(tempColor));
         }
 
-        // Line B: Folds, Residual Stress, and Quench Medium
+        // Line 3: Folds, Residual Stress, Tempered & Quench Medium
         Component quenchLabel = fs.quenched()
                 ? Component.translatable("tooltip.earth_forging.medium." + fs.quenchMedium())
                 : Component.translatable("tooltip.earth_forging.state.unquenched");
@@ -118,34 +139,51 @@ public final class EarthForgingClient {
                 fs.foldingCount(), fs.structuralStress(), quenchLabel)
                 .withStyle(fs.quenched() ? ChatFormatting.AQUA : ChatFormatting.GRAY));
 
-        // Line C: Craftsmanship Grade + Combat Damage Multiplier + Quench Medium Combat Effect
+        // Line 4: Spine / Edge / Tip Zone Balance
+        if (fs.totalStrikes() > 0) {
+            lines.add(Component.translatable("tooltip.earth_forging.zone_balance",
+                    fs.spineStrikes(), fs.edgeStrikes(), fs.tipStrikes()).withStyle(ChatFormatting.DARK_AQUA));
+        }
+
+        // Line 5+: Combat Grade, Multiplier, Resonance & Brittleness
         if (showCombatMetrics) {
-            int stressPercent = Math.min(100, Math.max(0, fs.structuralStress() / 4));
+            int stressPercent = Math.min(100, Math.max(0, fs.structuralStress()));
             boolean honed = fs.tempered() || fs.edgeStrikes() >= 2;
-            boolean balanced = fs.spineStrikes() >= 2 && fs.structuralStress() <= 80;
+            boolean balanced = fs.spineStrikes() >= 2 && fs.structuralStress() <= 60;
             ForgingAlloyCatalog.CraftGrade grade = ForgingAlloyCatalog.evaluateGrade(
                     fs.foldingCount(), fs.quenched(), stressPercent, honed, balanced);
-            float mult = ForgingDisciplineMath.computeDamascusDamageMultiplier(fs);
-            ChatFormatting multColor = mult >= 1.15F ? ChatFormatting.GREEN : (mult >= 1.0F ? ChatFormatting.YELLOW : ChatFormatting.RED);
+            float mult = profile.damageMultiplier();
+            ChatFormatting multColor = mult >= 1.20F ? ChatFormatting.GREEN : (mult >= 1.0F ? ChatFormatting.YELLOW : ChatFormatting.RED);
             lines.add(Component.translatable("tooltip.earth_forging.combat_grade_mult",
                     Component.translatable("tooltip.earth_forging.grade." + grade.name().toLowerCase(Locale.ROOT)),
                     String.format(Locale.ROOT, "%.2fx", mult)).withStyle(multColor));
 
-            if (fs.quenched()) {
+            if (profile.hasResonance()) {
+                lines.add(Component.translatable("tooltip.earth_forging.resonance." + profile.resonanceKey())
+                        .withStyle(ChatFormatting.LIGHT_PURPLE));
+            } else if (fs.quenched()) {
                 String bonusKey = quenchBonusTooltipKey(fs.quenchMedium());
                 if (bonusKey != null) {
                     lines.add(Component.translatable(bonusKey).withStyle(ChatFormatting.LIGHT_PURPLE));
                 }
             }
+
+            if (profile.brittleChipChance() >= 0.12F) {
+                lines.add(Component.translatable("tooltip.earth_forging.brittle_warning",
+                        Math.round(profile.brittleChipChance() * 100.0F)).withStyle(ChatFormatting.RED));
+            }
         }
     }
 
     private static String quenchBonusTooltipKey(String medium) {
-        if ("lava".equals(medium)) return "tooltip.earth_forging.quench_bonus.lava";
-        if ("holy_water".equals(medium)) return "tooltip.earth_forging.quench_bonus.holy_water";
-        if ("spirit_spring".equals(medium) || "liquid_aether".equals(medium) || "resonant_flux".equals(medium)) {
-            return "tooltip.earth_forging.quench_bonus.arcane";
-        }
-        return null;
+        if (medium == null) return null;
+        return switch (medium) {
+            case "lava" -> "tooltip.earth_forging.quench_bonus.lava";
+            case "holy_water" -> "tooltip.earth_forging.quench_bonus.holy_water";
+            case "spirit_spring", "liquid_aether", "resonant_flux" -> "tooltip.earth_forging.quench_bonus.arcane";
+            case "oil" -> "tooltip.earth_forging.quench_bonus.oil";
+            case "brine" -> "tooltip.earth_forging.quench_bonus.brine";
+            default -> null;
+        };
     }
 }

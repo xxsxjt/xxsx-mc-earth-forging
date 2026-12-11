@@ -1,6 +1,11 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "earth_forging:item/alloy_billet"
+    "model": "earth_forging:item/alloy_billet",
+    "tints": [
+      {
+        "type": "earth_forging:alloy_tint"
+      }
+    ]
   }
 }

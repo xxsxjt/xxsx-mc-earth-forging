@@ -1,6 +1,15 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "earth_forging:item/damascus_war_pick"
+    "model": "earth_forging:item/damascus_war_pick",
+    "tints": [
+      {
+        "type": "earth_forging:alloy_tint"
+      },
+      {
+        "type": "minecraft:constant",
+        "value": -1
+      }
+    ]
   }
 }
