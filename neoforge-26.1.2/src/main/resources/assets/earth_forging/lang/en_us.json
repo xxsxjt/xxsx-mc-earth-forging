@@ -301,7 +301,7 @@
   "tooltip.earth_forging.next_step.forge_on_anvil": "▶ Next: Forge on Smithing Anvil (Fold or Shape Sword/War Pick)",
   "tooltip.earth_forging.next_step.reheat_for_quench": "▶ Next: Reheat blade on Forge Hearth to >= 900 K before quenching",
   "tooltip.earth_forging.next_step.quench_now": "▶ Next: Quench NOW in Trough (Best medium: %s)",
-  "tooltip.earth_forging.next_step.rinse_cool_lava": "▶ Next: Dip in Water Trough to instant rinse-cool (keeps Lava trait), or cool <= 420 K",
+  "tooltip.earth_forging.next_step.rinse_cool_lava": "▶ Next: Blade too hot (>420 K) — dip in a non-Lava Quench Trough to rinse-cool to 310 K (keeps quench trait)",
   "tooltip.earth_forging.next_step.temper_on_hearth": "▶ Next: Temper on Hearth with [Temper: 560K] ON to clear brittleness",
   "tooltip.earth_forging.next_step.grind_or_pommel": "▶ Next: Hone on Grindstone Wheel or Rivet Masterwork Pommel on Anvil",
   "tooltip.earth_forging.next_step.masterwork_done": "▶ Status: Forging Complete — Ready for Combat!",

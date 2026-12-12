@@ -173,11 +173,14 @@ public final class ForgeHearthMenu extends AbstractContainerMenu {
                     return ItemStack.EMPTY;
                 }
             } else {
+                boolean needFuelFirst = isFuelItem(raw) && (!hasCrucible() || heatLevel() < 2 || getFuel().isEmpty());
                 if (raw.is(EarthForging.CRUCIBLE_POT.get()) && !this.slots.get(0).hasItem()) {
                     if (!this.moveItemStackTo(raw, 0, 1, false)) return ItemStack.EMPTY;
+                } else if (needFuelFirst) {
+                    if (!this.moveItemStackTo(raw, 1, 2, false)) return ItemStack.EMPTY;
                 } else if (hasCrucible() && this.slots.get(2).mayPlace(raw) && !raw.is(Items.BLAZE_ROD)) {
-                    // When crucible is mounted, shift-clicking metals/coal/gems loads into the 6 crucible slots first
-                    if (!this.moveItemStackTo(raw, 2, 8, false)) {
+                    // Insert 1 charge per Shift-click into the next open crucible slot for precise alloy mixing
+                    if (!insertOneIntoCrucible(raw)) {
                         if (isFuelItem(raw) && !this.moveItemStackTo(raw, 1, 2, false)) return ItemStack.EMPTY;
                         else if (!isFuelItem(raw)) return ItemStack.EMPTY;
                     }
@@ -185,8 +188,8 @@ public final class ForgeHearthMenu extends AbstractContainerMenu {
                     if (!this.moveItemStackTo(raw, 1, 2, false)) return ItemStack.EMPTY;
                 } else if (ForgingWorldRuntime.isHeatableItem(raw) && !this.slots.get(0).hasItem()) {
                     if (!this.moveItemStackTo(raw, 0, 1, false)) return ItemStack.EMPTY;
-                } else if (this.slots.get(2).mayPlace(raw)) {
-                    if (!this.moveItemStackTo(raw, 2, 8, false)) return ItemStack.EMPTY;
+                } else if (hasCrucible() && this.slots.get(2).mayPlace(raw)) {
+                    if (!insertOneIntoCrucible(raw)) return ItemStack.EMPTY;
                 } else if (index < 35) {
                     if (!this.moveItemStackTo(raw, 35, 44, false)) return ItemStack.EMPTY;
                 } else if (!this.moveItemStackTo(raw, 8, 35, false)) {
@@ -200,6 +203,19 @@ public final class ForgeHearthMenu extends AbstractContainerMenu {
             }
         }
         return copy;
+    }
+
+    private boolean insertOneIntoCrucible(ItemStack source) {
+        if (source.isEmpty()) return false;
+        for (int i = 2; i < 8; i++) {
+            Slot target = this.slots.get(i);
+            if (!target.hasItem() && target.mayPlace(source)) {
+                target.setByPlayer(source.split(1));
+                target.setChanged();
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override

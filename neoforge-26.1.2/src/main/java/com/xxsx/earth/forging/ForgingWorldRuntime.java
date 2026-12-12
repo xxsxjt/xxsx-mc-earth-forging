@@ -48,6 +48,7 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
  *   and real {@link ForgingState} combat damage scaling on forged Damascus weapons.
  */
 public final class ForgingWorldRuntime {
+    public static final ThreadLocal<Boolean> IN_WEAPON_SKILL = ThreadLocal.withInitial(() -> Boolean.FALSE);
     private ForgingWorldRuntime() {}
 
     public static boolean isHeatableItem(ItemStack stack) {
@@ -92,7 +93,13 @@ public final class ForgingWorldRuntime {
     }
 
     public static void onLivingIncomingDamage(LivingIncomingDamageEvent event) {
+        if (Boolean.TRUE.equals(IN_WEAPON_SKILL.get())) {
+            return;
+        }
         if (!(event.getSource().getEntity() instanceof LivingEntity attacker)) {
+            return;
+        }
+        if (event.getSource().getDirectEntity() != attacker) {
             return;
         }
         ItemStack weapon = attacker.getMainHandItem();

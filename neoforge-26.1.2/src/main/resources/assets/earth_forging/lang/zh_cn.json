@@ -301,7 +301,7 @@
   "tooltip.earth_forging.next_step.forge_on_anvil": "▶ 下一步：上重型砧台（折叠精炼或锻打长剑/战镐）",
   "tooltip.earth_forging.next_step.reheat_for_quench": "▶ 下一步：放锻造炉重新加热至 ≥ 900K 准备淬火",
   "tooltip.earth_forging.next_step.quench_now": "▶ 下一步：立即投入淬火槽淬火（最佳介质：%s）",
-  "tooltip.earth_forging.next_step.rinse_cool_lava": "▶ 下一步：浸入清水淬火槽瞬间漂洗降温（保留岩浆词条），或等降至 420K 以下",
+  "tooltip.earth_forging.next_step.rinse_cool_lava": "▶ 下一步：工件余温过高（>420 K），请浸入清水等非熔岩淬火槽瞬冷至 310 K（保留淬火特性）",
   "tooltip.earth_forging.next_step.temper_on_hearth": "▶ 下一步：放回锻造炉开【回火控温】低温回火除脆",
   "tooltip.earth_forging.next_step.grind_or_pommel": "▶ 下一步：上砂轮磨刀石开刃降应力，或砧台装配大师柄首",
   "tooltip.earth_forging.next_step.masterwork_done": "▶ 状态：全套锻造工序已大成，可投入实战！",

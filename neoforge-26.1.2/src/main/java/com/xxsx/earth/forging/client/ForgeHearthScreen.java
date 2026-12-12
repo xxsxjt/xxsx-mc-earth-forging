@@ -190,7 +190,8 @@ public final class ForgeHearthScreen extends AbstractContainerScreen<ForgeHearth
                 44, 60, 0xFF404040, false);
 
         // Live Alloy Preview Card text
-        boolean hasPreview = this.menu.chargeCount() > 0 || (!this.menu.getPrimary().isEmpty() && !this.menu.hasCrucible());
+        boolean crucibleActive = this.menu.hasCrucible() && this.menu.chargeCount() > 0;
+        boolean hasPreview = crucibleActive || (!this.menu.getPrimary().isEmpty() && !this.menu.hasCrucible());
         Component alloyName = hasPreview
                 ? Component.translatable(cls.translationKey())
                 : Component.translatable("gui.earth_forging.hearth.no_charge");
@@ -198,7 +199,7 @@ public final class ForgeHearthScreen extends AbstractContainerScreen<ForgeHearth
         g.text(this.font, clippedName, 117, 24, 0xFFF2E6D0, false);
 
         String formulaStr;
-        if (this.menu.chargeCount() > 0) {
+        if (crucibleActive) {
             Map<String, Integer> f = this.menu.computeClientPreviewFormula();
             formulaStr = this.font.plainSubstrByWidth(ForgingMetallurgy.formatTopFormula(f), 60);
         } else if (!this.menu.getPrimary().isEmpty() && !this.menu.hasCrucible()) {

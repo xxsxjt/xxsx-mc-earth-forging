@@ -1052,7 +1052,9 @@ public final class ForgingBlockEntities {
                     int nextStress = Math.max(0, Math.min(100, fs.structuralStress() + quality.stressAdjustment()));
                     wp.set(EarthCoreComponents.FORGING_STATE.get(), new ForgingState(
                             fs.alloyPermille(), fs.temperatureK(),
-                            fs.spineStrikes() + bonus, fs.edgeStrikes() + bonus, fs.tipStrikes() + bonus,
+                            Math.min(12, fs.spineStrikes() + bonus),
+                            Math.min(12, fs.edgeStrikes() + bonus),
+                            Math.min(12, fs.tipStrikes() + bonus),
                             fs.quenched(), fs.quenchMedium(), fs.quenchSpiritPpm(),
                             fs.tempered(), fs.temperCycles(), nextStress, fs.foldingCount()));
                     if (wp.getDamageValue() > 0) {
@@ -1072,9 +1074,11 @@ public final class ForgingBlockEntities {
                     int relief = quality == AnvilMinigameEngine.FinishQuality.PERFECT ? 35 : 22;
                     wp.set(EarthCoreComponents.FORGING_STATE.get(), new ForgingState(
                             fs.alloyPermille(), fs.temperatureK(),
-                            fs.spineStrikes() + 3, fs.edgeStrikes() + 1, fs.tipStrikes() + 2,
+                            Math.min(12, fs.spineStrikes() + 3),
+                            Math.min(12, fs.edgeStrikes() + 1),
+                            Math.min(12, fs.tipStrikes() + 2),
                             fs.quenched(), fs.quenchMedium(), fs.quenchSpiritPpm(),
-                            true, Math.max(1, fs.temperCycles() + 1),
+                            fs.tempered(), fs.temperCycles(),
                             Math.max(0, fs.structuralStress() - relief), fs.foldingCount()));
                     add.shrink(1);
                     finishCelebration(sl, player, quality, wp);

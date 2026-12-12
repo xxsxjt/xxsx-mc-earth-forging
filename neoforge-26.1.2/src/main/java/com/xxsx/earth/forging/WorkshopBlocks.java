@@ -505,6 +505,15 @@ public final class WorkshopBlocks {
                 return InteractionResult.SUCCESS;
             }
 
+            // If already finished honing, clicking with anything extracts cleanly instead of looping extra passes
+            if (gbe.grindPasses() >= ForgingDisciplineMath.GRINDSTONE_PASSES_REQUIRED) {
+                ItemStack blade = gbe.takeBlade();
+                if (!blade.isEmpty() && !player.getInventory().add(blade)) {
+                    player.drop(blade, false);
+                }
+                level.playSound(null, pos, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.7F, 1.05F);
+                return InteractionResult.SUCCESS;
+            }
             // Use whetstone or empty hand to perform grinding pass
             if (stack.is(EarthForging.WHETSTONE.get())) {
                 damageTool(player, hand, stack);
@@ -554,8 +563,8 @@ public final class WorkshopBlocks {
                     fs.alloyPermille(),
                     Math.max(293, fs.temperatureK() - 15),
                     fs.spineStrikes(),
-                    fs.edgeStrikes() + (finished ? 2 : 0),
-                    fs.tipStrikes() + (finished ? 1 : 0),
+                    finished ? Math.min(10, fs.edgeStrikes() + 2) : fs.edgeStrikes(),
+                    finished ? Math.min(8, fs.tipStrikes() + 1) : fs.tipStrikes(),
                     fs.quenched(),
                     fs.quenchMedium(),
                     fs.quenchSpiritPpm(),

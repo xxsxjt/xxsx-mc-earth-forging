@@ -526,14 +526,18 @@ public final class ForgingMetallurgy {
         if (!state.quenched()) {
             return state.temperatureK() >= 900 ? NextStep.QUENCH_NOW : NextStep.REHEAT_FOR_QUENCH;
         }
-        if (state.temperatureK() > WorkshopBlocks.GRINDSTONE_MAX_TEMP_K) {
-            return NextStep.RINSE_COOL_LAVA;
-        }
         CombatProfile prof = evaluateCombatProfile(state);
         if (!state.tempered() || prof.brittleChipChance() >= 0.08F) {
+            // Lava-quenched blades (~820 K) exceed the 450-660 K safe temper band; rinse-cool first
+            if (state.temperatureK() > 660) {
+                return NextStep.RINSE_COOL_LAVA;
+            }
             return NextStep.TEMPER_ON_HEARTH;
         }
         if (state.structuralStress() > 25) {
+            if (state.temperatureK() > WorkshopBlocks.GRINDSTONE_MAX_TEMP_K) {
+                return NextStep.RINSE_COOL_LAVA;
+            }
             return NextStep.GRIND_OR_POMMEL;
         }
         return NextStep.MASTERWORK_DONE;

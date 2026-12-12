@@ -152,7 +152,12 @@ public final class ForgingItems {
                 List<LivingEntity> targets = sl.getEntitiesOfClass(LivingEntity.class, sweepBox, e -> isHostileTarget(e, player));
                 for (LivingEntity e : targets) {
                     float dmg = ("holy_water".equals(medium) && e.is(EntityTypeTags.UNDEAD)) ? baseDmg * 1.25F : baseDmg;
-                    e.hurtServer(sl, level.damageSources().playerAttack(player), dmg);
+                    ForgingWorldRuntime.IN_WEAPON_SKILL.set(Boolean.TRUE);
+                    try {
+                        e.hurtServer(sl, level.damageSources().playerAttack(player), dmg);
+                    } finally {
+                        ForgingWorldRuntime.IN_WEAPON_SKILL.set(Boolean.FALSE);
+                    }
                     Vec3 kb = e.position().subtract(player.position()).normalize();
                     e.push(kb.x * 0.7D, 0.25D, kb.z * 0.7D);
                     if ("lava".equals(medium)) e.igniteForSeconds(3.0F);
@@ -205,7 +210,12 @@ public final class ForgingItems {
                 for (LivingEntity e : targets) {
                     float armorBonus = 1.0F + Math.min(0.25F, e.getArmorValue() * 0.015F);
                     float undeadBonus = ("holy_water".equals(medium) && e.is(EntityTypeTags.UNDEAD)) ? 1.25F : 1.0F;
-                    e.hurtServer(sl, level.damageSources().playerAttack(player), 6.0F * mult * armorBonus * undeadBonus);
+                    ForgingWorldRuntime.IN_WEAPON_SKILL.set(Boolean.TRUE);
+                    try {
+                        e.hurtServer(sl, level.damageSources().playerAttack(player), 6.0F * mult * armorBonus * undeadBonus);
+                    } finally {
+                        ForgingWorldRuntime.IN_WEAPON_SKILL.set(Boolean.FALSE);
+                    }
                     e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100, 1));
                     e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 80, 1));
                     if ("lava".equals(medium)) e.igniteForSeconds(3.0F);

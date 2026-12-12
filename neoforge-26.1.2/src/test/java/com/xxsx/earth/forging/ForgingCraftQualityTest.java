@@ -330,4 +330,37 @@ class ForgingCraftQualityTest {
         String clientCode = Files.readString(javaRoot.resolve("client/EarthForgingClient.java"));
         assertTrue(clientCode.contains("NextStep.HEAT_BILLET"), "Fresh starter billets must still show next-step guidance");
     }
+
+    @Test
+    void v092CombatNoDoubleDipNextStepOrderAndExploitCaps() throws Exception {
+        Map<String, Integer> steel = Map.of("fe", 988, "c", 12);
+        // 1. Freshly tempered 545K blade with low stress is MASTERWORK_DONE (not false Lava rinse-cool!)
+        assertEquals(ForgingMetallurgy.NextStep.MASTERWORK_DONE,
+                ForgingMetallurgy.evaluateNextStep(new ForgingState(steel, 545, 5, 6, 4, true, "oil", 0, true, 2, 10, 4), true));
+        // 2. Freshly tempered 545K blade with high stress (>25) needs rinse-cool before Grindstone
+        assertEquals(ForgingMetallurgy.NextStep.RINSE_COOL_LAVA,
+                ForgingMetallurgy.evaluateNextStep(new ForgingState(steel, 545, 5, 6, 4, true, "oil", 0, true, 1, 45, 4), true));
+        // 3. Lava-quenched 820K untempered blade needs rinse-cool before 560K tempering
+        assertEquals(ForgingMetallurgy.NextStep.RINSE_COOL_LAVA,
+                ForgingMetallurgy.evaluateNextStep(new ForgingState(steel, 820, 5, 6, 4, true, "lava", 0, false, 0, 50, 4), true));
+        // 4. Untempered 540K blade is already in temper band -> TEMPER_ON_HEARTH
+        assertEquals(ForgingMetallurgy.NextStep.TEMPER_ON_HEARTH,
+                ForgingMetallurgy.evaluateNextStep(new ForgingState(steel, 540, 5, 6, 4, true, "oil", 0, false, 0, 50, 4), true));
+
+        // 5. Structural source guards for v0.9.2 fixes
+        Path javaRoot = Path.of("src/main/java/com/xxsx/earth/forging");
+        String rt = Files.readString(javaRoot.resolve("ForgingWorldRuntime.java"));
+        assertTrue(rt.contains("IN_WEAPON_SKILL"), "Weapon skills must not double-dip LivingIncomingDamageEvent");
+        assertTrue(rt.contains("getDirectEntity() != attacker"), "Projectiles must not trigger melee metallurgy scaling");
+
+        String be = Files.readString(javaRoot.resolve("ForgingBlockEntities.java"));
+        assertFalse(be.contains("true, Math.max(1, fs.temperCycles() + 1)"), "RIVET_POMMEL must not bypass Hearth tempering");
+
+        String ws = Files.readString(javaRoot.resolve("WorkshopBlocks.java"));
+        assertTrue(ws.contains("Math.min(10, fs.edgeStrikes() + 2)"), "Grindstone must cap edgeStrikes");
+
+        String hm = Files.readString(javaRoot.resolve("ForgeHearthMenu.java"));
+        assertTrue(hm.contains("insertOneIntoCrucible") && hm.contains("needFuelFirst"),
+                "ForgeHearthMenu shift-click must fuel first and load 1 crucible charge per click");
+    }
 }
