@@ -40,7 +40,7 @@ public final class ForgingProcessJeiCategory implements IRecipeCategory<ForgingP
     private final IDrawable icon;
 
     public ForgingProcessJeiCategory(IGuiHelper guiHelper, ItemLike iconItem) {
-        this.background = guiHelper.createBlankDrawable(176, 84);
+        this.background = guiHelper.createBlankDrawable(176, 96);
         this.icon = guiHelper.createDrawableItemLike(iconItem);
     }
 
@@ -99,7 +99,7 @@ public final class ForgingProcessJeiCategory implements IRecipeCategory<ForgingP
 
         List<FormattedCharSequence> wrapped = font.split(Component.translatable(recipe.detailKey()), 168);
         int y = 46;
-        for (int i = 0; i < Math.min(3, wrapped.size()); i++) {
+        for (int i = 0; i < Math.min(4, wrapped.size()); i++) {
             g.text(font, wrapped.get(i), 4, y, 0xFFE6E6E6);
             y += 11;
         }

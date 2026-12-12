@@ -415,14 +415,57 @@ public final class ForgingBlockEntities {
             this.smeltTicks = 0;
         }
 
+        private void promoteStoredCrucibleIfEmpty() {
+            if (items.get(0).isEmpty() && items.get(1).is(EarthForging.CRUCIBLE_POT.get())) {
+                items.set(0, items.get(1).copyWithCount(1));
+                items.set(1, ItemStack.EMPTY);
+                syncToClient();
+            }
+        }
+
+        private void autoAdjustTemperModeForSlot0(ItemStack stack) {
+            if (stack.isEmpty() || stack.is(EarthForging.CRUCIBLE_POT.get())) {
+                return;
+            }
+            ForgingState fs = stack.get(EarthCoreComponents.FORGING_STATE.get());
+            if (fs != null && fs.quenched()) {
+                // Protect quenched blades automatically so players never accidentally anneal past 960 K!
+                if (!this.temperMode) {
+                    this.temperMode = true;
+                }
+            } else {
+                // Raw unquenched billets/weapons need forging heat, not 560 K temper lock
+                if (this.temperMode) {
+                    this.temperMode = false;
+                }
+            }
+        }
+
+        @Override
+        public ItemStack removeItem(int slot, int amount) {
+            ItemStack out = super.removeItem(slot, amount);
+            if (slot == 0 && !out.isEmpty()) {
+                stopSmeltIfEmpty();
+                promoteStoredCrucibleIfEmpty();
+            } else if (slot >= SLOT_CRUCIBLE_FIRST && slot < TOTAL_SLOTS) {
+                stopSmeltIfEmpty();
+            }
+            return out;
+        }
+
         @Override
         public void setItem(int slot, ItemStack stack) {
             super.setItem(slot, stack);
-            if (slot == 0 || (slot >= SLOT_CRUCIBLE_FIRST && slot < TOTAL_SLOTS)) {
-                if (this.smeltActive && (!hasCrucibleLoaded() || crucibleCharges().isEmpty())) {
-                    this.smeltActive = false;
-                    this.smeltTicks = 0;
+            if (slot == 0) {
+                if (stack.isEmpty()) {
+                    stopSmeltIfEmpty();
+                    promoteStoredCrucibleIfEmpty();
+                } else {
+                    autoAdjustTemperModeForSlot0(stack);
+                    stopSmeltIfEmpty();
                 }
+            } else if (slot >= SLOT_CRUCIBLE_FIRST && slot < TOTAL_SLOTS) {
+                stopSmeltIfEmpty();
             }
         }
 
@@ -472,6 +515,10 @@ public final class ForgingBlockEntities {
         }
 
         public static void serverTick(Level level, BlockPos pos, BlockState state, ForgeHearthBlockEntity be) {
+            // Ensure reusable Crucible Pot parked in slot 1 always pops back onto an empty grate
+            if (be.items.get(0).isEmpty() && be.items.get(1).is(EarthForging.CRUCIBLE_POT.get())) {
+                be.promoteStoredCrucibleIfEmpty();
+            }
             int heat = state.getValue(ForgeHearthBlock.HEAT_LEVEL);
 
             // 0. Auto-feed from Fuel Slot (Slot 2) when fuel runs out or hearth is unlit
@@ -589,13 +636,15 @@ public final class ForgingBlockEntities {
                     if (cur == null) {
                         cur = initialStateFor(primary);
                     }
-                    if (cur.temperatureK() < targetTemp - 10) {
+                    boolean alreadyFullyTempered = be.temperMode && cur.quenched() && cur.tempered()
+                            && cur.temperCycles() >= 2 && cur.structuralStress() <= 15 && cur.temperatureK() >= 480;
+                    if (!alreadyFullyTempered && cur.temperatureK() < targetTemp - 10) {
                         ForgingState next = EarthCoreApi.forgingCraft().heat(cur, targetTemp, 0.24D);
                         primary.set(EarthCoreComponents.FORGING_STATE.get(), next);
                         if (level instanceof ServerLevel sl) {
                             sl.sendParticles(be.temperMode ? ParticleTypes.SMOKE : ParticleTypes.FLAME,
                                     pos.getX() + 0.5, pos.getY() + 1.08, pos.getZ() + 0.5, 2, 0.14, 0.06, 0.14, 0.01);
-                            if (next.temperCycles() > cur.temperCycles()) {
+                            if (next.temperCycles() > cur.temperCycles() && next.temperCycles() <= 2) {
                                 sl.playSound(null, pos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.75F, 1.5F);
                                 sl.sendParticles(ParticleTypes.ENCHANT, pos.getX() + 0.5, pos.getY() + 1.18, pos.getZ() + 0.5, 18, 0.25, 0.20, 0.25, 0.08);
                                 sl.players().stream()
@@ -671,6 +720,7 @@ public final class ForgingBlockEntities {
         private int lastMove1 = -1;
         private int lastMove2 = -1;
         private int strikeCount = 0;
+        private boolean justFinished = false;
 
         private final ContainerData containerData = new ContainerData() {
             @Override
@@ -750,6 +800,7 @@ public final class ForgingBlockEntities {
         public int computeStatusCode() {
             ItemStack wp = items.get(0);
             if (wp.isEmpty()) return SmithingAnvilMenu.STATUS_NO_WORKPIECE;
+            if (justFinished) return SmithingAnvilMenu.STATUS_JUST_FINISHED;
             ForgingState fs = wp.get(EarthCoreComponents.FORGING_STATE.get());
             if (fs == null) fs = ForgeHearthBlockEntity.initialStateFor(wp);
             AnvilMinigameEngine.ForgePlan plan = AnvilMinigameEngine.ForgePlan.byOrdinal(planOrdinal);
@@ -800,7 +851,45 @@ public final class ForgingBlockEntities {
             this.lastMove1 = -1;
             this.lastMove2 = -1;
             this.strikeCount = 0;
+            this.justFinished = false;
             syncToClient();
+        }
+
+        @Override
+        public void setItem(int slot, ItemStack stack) {
+            ItemStack prev = (slot >= 0 && slot < items.size()) ? items.get(slot) : ItemStack.EMPTY;
+            if (slot == 0 && !stack.isEmpty() && stack.get(EarthCoreComponents.FORGING_STATE.get()) == null
+                    && ForgingWorldRuntime.isHeatableItem(stack)) {
+                stack.set(EarthCoreComponents.FORGING_STATE.get(), ForgeHearthBlockEntity.initialStateFor(stack));
+            }
+            super.setItem(slot, stack);
+            if (slot == 0) {
+                if (stack.isEmpty()) {
+                    clearProgress();
+                    this.justFinished = false;
+                } else if (prev.isEmpty() || !ItemStack.isSameItem(prev, stack)) {
+                    this.justFinished = false;
+                    autoSelectBestPlan();
+                }
+            } else if (slot == 1 && !stack.isEmpty() && !items.get(0).isEmpty()) {
+                this.justFinished = false;
+                ItemStack wp = items.get(0);
+                if (stack.is(EarthForging.MASTERWORK_POMMEL.get()) && wp.isDamageableItem()) {
+                    selectPlan(AnvilMinigameEngine.ForgePlan.RIVET_POMMEL);
+                } else if (wp.is(EarthForging.ALLOY_BILLET.get()) || wp.is(EarthForging.DAMASCUS_BILLET.get())) {
+                    selectPlan(AnvilMinigameEngine.ForgePlan.FOLD_ALLOY);
+                }
+            }
+        }
+
+        @Override
+        public ItemStack removeItem(int slot, int amount) {
+            ItemStack out = super.removeItem(slot, amount);
+            if (slot == 0 && items.get(0).isEmpty()) {
+                this.justFinished = false;
+                clearProgress();
+            }
+            return out;
         }
 
         public void autoSelectBestPlan() {
@@ -843,6 +932,7 @@ public final class ForgingBlockEntities {
             if (!(level instanceof ServerLevel sl)) return false;
             ItemStack wp = items.get(0);
             if (wp.isEmpty()) return false;
+            this.justFinished = false;
             ItemStack hammer = findHammer(player);
             if (hammer.isEmpty()) {
                 if (player instanceof ServerPlayer sp) {
@@ -991,6 +1081,11 @@ public final class ForgingBlockEntities {
                 }
             }
             clearProgress();
+            if (plan == AnvilMinigameEngine.ForgePlan.FORGE_LONGSWORD || plan == AnvilMinigameEngine.ForgePlan.FORGE_WAR_PICK) {
+                this.planOrdinal = AnvilMinigameEngine.ForgePlan.REFORGE_WEAPON.ordinal();
+            }
+            this.justFinished = true;
+            syncToClient();
             return true;
         }
 
@@ -1161,6 +1256,23 @@ public final class ForgingBlockEntities {
                         if (outcome.nextState().quenchSpiritPpm() > 0) {
                             sl.sendParticles(ParticleTypes.ENCHANT, pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, 16, 0.3, 0.25, 0.3, 0.06);
                         }
+                        ForgingMetallurgy.CombatProfile prof = ForgingMetallurgy.evaluateCombatProfile(outcome.nextState());
+                        Component mediumComp = Component.translatable("tooltip.earth_forging.medium." + medium.getSerializedName());
+                        Component doneMsg;
+                        if (prof.hasResonance()) {
+                            doneMsg = Component.translatable("msg.earth_forging.trough.done_resonance",
+                                    mediumComp, Component.translatable("tooltip.earth_forging.resonance." + prof.resonanceKey()))
+                                    .withStyle(ChatFormatting.LIGHT_PURPLE);
+                        } else if (isLava) {
+                            doneMsg = Component.translatable("msg.earth_forging.trough.done_lava",
+                                    outcome.nextState().temperatureK()).withStyle(ChatFormatting.GOLD);
+                        } else {
+                            doneMsg = Component.translatable("msg.earth_forging.trough.done", mediumComp)
+                                    .withStyle(ChatFormatting.AQUA);
+                        }
+                        sl.players().stream()
+                                .filter(p -> p.blockPosition().distSqr(pos) <= 64.0D)
+                                .forEach(p -> p.sendSystemMessage(doneMsg, true));
                     }
                 }
                 be.quenchComplete = true;

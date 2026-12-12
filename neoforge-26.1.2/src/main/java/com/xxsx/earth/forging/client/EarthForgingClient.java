@@ -89,8 +89,10 @@ public final class EarthForgingClient {
 
         boolean isForgedWeapon = stack.is(EarthForging.DAMASCUS_LONGSWORD.get())
                 || stack.is(EarthForging.DAMASCUS_WAR_PICK.get());
+        boolean isForgedBillet = stack.is(EarthForging.ALLOY_BILLET.get())
+                || stack.is(EarthForging.DAMASCUS_BILLET.get());
         ForgingState fs = stack.get(EarthCoreComponents.FORGING_STATE.get());
-        if (fs != null || isForgedWeapon) {
+        if (fs != null || isForgedWeapon || isForgedBillet) {
             appendWorkpieceMetrics(fs, lines, isForgedWeapon || (fs != null && fs.quenched() && stack.isDamageableItem()));
         }
     }
@@ -102,6 +104,12 @@ public final class EarthForgingClient {
                 lines.add(Component.translatable("tooltip.earth_forging.state.unquenched").withStyle(ChatFormatting.RED));
                 lines.add(Component.translatable("tooltip.earth_forging.combat_multiplier",
                         String.format(Locale.ROOT, "%.2fx", mult)).withStyle(ChatFormatting.RED));
+                lines.add(Component.translatable(ForgingMetallurgy.NextStep.REHEAT_FOR_QUENCH.translationKey())
+                        .withStyle(ChatFormatting.YELLOW));
+            } else {
+                ForgingMetallurgy.AlloyClass defCls = ForgingMetallurgy.AlloyClass.HIGH_CARBON_STEEL;
+                lines.add(Component.translatable(ForgingMetallurgy.NextStep.HEAT_BILLET.translationKey(),
+                        defCls.minForgeTempK(), defCls.sweetMinK()).withStyle(ChatFormatting.YELLOW));
             }
             return;
         }

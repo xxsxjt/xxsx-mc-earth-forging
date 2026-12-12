@@ -45,6 +45,7 @@ public final class SmithingAnvilMenu extends AbstractContainerMenu {
     public static final int STATUS_READY_PERFECT = 8;
     public static final int STATUS_READY_GOOD = 9;
     public static final int STATUS_WORKING = 10;
+    public static final int STATUS_JUST_FINISHED = 11;
 
     public static final int BTN_ACTION_BASE = 0;   // 0..5 = HammerAction.values()
     public static final int BTN_PLAN_BASE = 10;    // 10..14 = ForgePlan.values()

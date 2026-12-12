@@ -559,7 +559,7 @@ public final class WorkshopBlocks {
                     fs.quenched(),
                     fs.quenchMedium(),
                     fs.quenchSpiritPpm(),
-                    finished || fs.tempered(),
+                    fs.tempered(),
                     fs.temperCycles(),
                     Math.max(0, fs.structuralStress() - stressStep),
                     fs.foldingCount()

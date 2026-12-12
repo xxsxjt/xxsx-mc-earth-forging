@@ -60,25 +60,27 @@ public final class SmithingAnvilScreen extends AbstractContainerScreen<SmithingA
             );
         }
 
-        // 6 Hammer Action buttons arranged 2 rows x 3 cols at y=109, 126
+        // 6 Hammer Action buttons arranged 2 rows x 3 cols at y=109, 126 (38px wide, compact < / > directional labels)
         AnvilMinigameEngine.HammerAction[] actions = AnvilMinigameEngine.HammerAction.values();
         for (int i = 0; i < actions.length; i++) {
             final int idx = i;
             AnvilMinigameEngine.HammerAction a = actions[i];
             int col = i % 3;
             int row = i / 3;
-            int bx = this.leftPos + 10 + col * 39;
+            int bx = this.leftPos + 8 + col * 39;
             int by = this.topPos + 109 + row * 17;
             String sign = a.delta() > 0 ? "+" + a.delta() : String.valueOf(a.delta());
+            String absDelta = String.valueOf(Math.abs(a.delta()));
+            String shortName = Component.translatable(a.translationKey() + ".short", "").getString().trim();
             String dirLabel = a.delta() < 0
-                    ? "←" + Component.translatable(a.translationKey() + ".short", sign).getString()
-                    : Component.translatable(a.translationKey() + ".short", sign).getString() + "→";
+                    ? "<" + shortName + absDelta
+                    : shortName + absDelta + ">";
             Component tip = Component.translatable("gui.earth_forging.action.tooltip",
                     Component.translatable(a.translationKey()), sign, a.heatLossK(),
                     Component.translatable("gui.earth_forging.zone." + a.strikeZone().id()));
             this.actionButtons[i] = this.addRenderableWidget(
                     Button.builder(Component.literal(dirLabel), btn -> sendButton(SmithingAnvilMenu.BTN_ACTION_BASE + idx))
-                            .bounds(bx, by, 37, 15)
+                            .bounds(bx, by, 38, 15)
                             .tooltip(Tooltip.create(tip))
                             .build()
             );
@@ -87,7 +89,7 @@ public final class SmithingAnvilScreen extends AbstractContainerScreen<SmithingA
         // Finish / Shape button on right side of action grid
         this.finishButton = this.addRenderableWidget(
                 Button.builder(Component.translatable("gui.earth_forging.finish"), btn -> sendButton(SmithingAnvilMenu.BTN_FINISH))
-                        .bounds(this.leftPos + 127, this.topPos + 109, 41, 32)
+                        .bounds(this.leftPos + 126, this.topPos + 109, 42, 32)
                         .tooltip(Tooltip.create(Component.translatable("gui.earth_forging.finish.tip")))
                         .build()
         );
@@ -117,7 +119,8 @@ public final class SmithingAnvilScreen extends AbstractContainerScreen<SmithingA
         }
         boolean canStrike = status == SmithingAnvilMenu.STATUS_WORKING
                 || status == SmithingAnvilMenu.STATUS_READY_GOOD
-                || status == SmithingAnvilMenu.STATUS_READY_PERFECT;
+                || status == SmithingAnvilMenu.STATUS_READY_PERFECT
+                || status == SmithingAnvilMenu.STATUS_JUST_FINISHED;
         for (Button b : this.actionButtons) {
             b.active = canStrike;
         }
@@ -146,7 +149,7 @@ public final class SmithingAnvilScreen extends AbstractContainerScreen<SmithingA
         // 0. Live Status Banner (x=8..168, y=17..28)
         int bannerBg = switch (status) {
             case SmithingAnvilMenu.STATUS_READY_PERFECT -> 0xFF8C6200;
-            case SmithingAnvilMenu.STATUS_READY_GOOD -> 0xFF2D6A35;
+            case SmithingAnvilMenu.STATUS_READY_GOOD, SmithingAnvilMenu.STATUS_JUST_FINISHED -> 0xFF2D6A35;
             case SmithingAnvilMenu.STATUS_WORKING, SmithingAnvilMenu.STATUS_NO_WORKPIECE -> 0xFF37474F;
             default -> 0xFF8C2D19;
         };
@@ -271,6 +274,7 @@ public final class SmithingAnvilScreen extends AbstractContainerScreen<SmithingA
             case SmithingAnvilMenu.STATUS_NEED_QUENCH -> Component.translatable("gui.earth_forging.status.need_quench");
             case SmithingAnvilMenu.STATUS_READY_PERFECT -> Component.translatable("gui.earth_forging.status.ready_perfect");
             case SmithingAnvilMenu.STATUS_READY_GOOD -> Component.translatable("gui.earth_forging.status.ready_good");
+            case SmithingAnvilMenu.STATUS_JUST_FINISHED -> Component.translatable("gui.earth_forging.status.just_finished");
             default -> Component.translatable("gui.earth_forging.status.working");
         };
     }

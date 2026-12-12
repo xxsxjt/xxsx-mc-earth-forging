@@ -312,7 +312,14 @@ public final class QuenchTroughBlock extends HorizontalDirectionalBlock implemen
                 if (level instanceof ServerLevel serverLevel) {
                     serverLevel.setBlock(pos, state.setValue(MEDIUM, catalyzed), Block.UPDATE_ALL);
                     if (!player.getAbilities().instabuild) {
+                        boolean returnBottle = stack.is(Items.HONEY_BOTTLE);
                         stack.shrink(1);
+                        if (returnBottle) {
+                            ItemStack bottle = new ItemStack(Items.GLASS_BOTTLE);
+                            if (!player.getInventory().add(bottle)) {
+                                player.drop(bottle, false);
+                            }
+                        }
                     }
                     serverLevel.playSound(null, pos, SoundEvents.BREWING_STAND_BREW, SoundSource.BLOCKS, 0.85F, 1.15F);
                     serverLevel.sendParticles(ParticleTypes.ENCHANT,
@@ -407,7 +414,8 @@ public final class QuenchTroughBlock extends HorizontalDirectionalBlock implemen
         if (stack.is(Items.HONEY_BOTTLE) || stack.is(Items.SLIME_BALL) || key.contains("oil")) {
             return Medium.OIL;
         }
-        if (key.contains("holy_water") || key.equals("earth_theology:incense") || key.equals("earth_theology:relic")) {
+        if (stack.is(Items.GLOWSTONE_DUST) || key.contains("holy_water")
+                || key.equals("earth_theology:incense") || key.equals("earth_theology:relic")) {
             return Medium.HOLY_WATER;
         }
         if (key.contains("aether") || stack.is(Items.AMETHYST_SHARD)) {

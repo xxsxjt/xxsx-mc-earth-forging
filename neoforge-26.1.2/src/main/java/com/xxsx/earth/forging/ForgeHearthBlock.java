@@ -147,12 +147,12 @@ public final class ForgeHearthBlock extends HorizontalDirectionalBlock implement
         // 1b. If a Crucible is seated on a lit hearth (HEAT >= 2) and player holds a crucible ingredient:
         // - Non-fuel metals/gems/flux always charge the crucible
         // - Coal/Charcoal/Blaze Powder charges carbon/blaze into the crucible when crucible already has a metal charge (or player sneaks)
-        if (current >= 2 && level.getBlockEntity(pos) instanceof ForgingBlockEntities.ForgeHearthBlockEntity hbePre
+        if (level.getBlockEntity(pos) instanceof ForgingBlockEntities.ForgeHearthBlockEntity hbePre
                 && hbePre.hasCrucibleLoaded()) {
             String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
             boolean isDualFuel = stack.is(Items.COAL) || stack.is(Items.CHARCOAL) || stack.is(Items.BLAZE_POWDER);
             if (ForgingMetallurgy.isCrucibleIngredient(itemId)
-                    && (!isDualFuel || !hbePre.crucibleCharges().isEmpty() || player.isShiftKeyDown())) {
+                    && (!isDualFuel || (current >= 2 && !hbePre.crucibleCharges().isEmpty()) || player.isShiftKeyDown())) {
                 if (hbePre.crucibleCharges().size() >= ForgingMetallurgy.MAX_CRUCIBLE_CHARGES) {
                     if (player instanceof ServerPlayer sp) {
                         sp.sendSystemMessage(Component.translatable("msg.earth_forging.hearth.crucible_full",
@@ -238,16 +238,7 @@ public final class ForgeHearthBlock extends HorizontalDirectionalBlock implement
             return InteractionResult.TRY_WITH_EMPTY_HAND;
         }
 
-        // 4. Attempting to charge crucible while hearth heat < 2
-        if (hbe.hasCrucibleLoaded() && ForgingMetallurgy.isCrucibleIngredient(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString())) {
-            if (current < 2) {
-                if (player instanceof ServerPlayer sp) {
-                    sp.sendSystemMessage(Component.translatable("msg.earth_forging.hearth.crucible_need_heat")
-                            .withStyle(ChatFormatting.GOLD), true);
-                }
-                return InteractionResult.CONSUME;
-            }
-        }
+        // 4. (Crucible ingredients load calmly at any heat level via section 1b above)
 
         // 5. Place Refractory Crucible onto empty hearth coal bed
         if (stack.is(EarthForging.CRUCIBLE_POT.get()) && hbe.getDisplayWorkpiece().isEmpty()) {

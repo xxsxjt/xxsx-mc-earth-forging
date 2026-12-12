@@ -100,7 +100,7 @@ public final class ForgingJeiPlugin implements IModPlugin {
                 new ForgingStepRecipe(
                         "quench_immersion",
                         List.of(new ItemStack(EarthForging.DAMASCUS_LONGSWORD.get()), new ItemStack(EarthForging.DAMASCUS_WAR_PICK.get())),
-                        List.of(new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.LAVA_BUCKET), new ItemStack(Items.HONEY_BOTTLE), new ItemStack(Items.KELP)),
+                        List.of(new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.LAVA_BUCKET), new ItemStack(Items.HONEY_BOTTLE), new ItemStack(Items.KELP), new ItemStack(Items.GLOWSTONE_DUST), new ItemStack(Items.AMETHYST_SHARD), new ItemStack(Items.QUARTZ)),
                         new ItemStack(EarthForging.QUENCH_TROUGH_ITEM.get()),
                         new ItemStack(EarthForging.DAMASCUS_LONGSWORD.get()),
                         "jei.earth_forging.step.quench.title",

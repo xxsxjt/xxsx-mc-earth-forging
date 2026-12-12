@@ -91,15 +91,25 @@ public final class ForgingItems {
             ItemStack target = player.getItemInHand(otherHand);
             if (target.isEmpty() || !target.isDamageableItem()) return InteractionResult.PASS;
             if (!level.isClientSide() && level instanceof ServerLevel sl) {
+                ForgingState fs = target.get(EarthCoreComponents.FORGING_STATE.get());
+                if (fs != null) {
+                    if (fs.temperatureK() > 420) {
+                        player.sendOverlayMessage(Component.translatable("msg.earth_forging.whetstone.too_hot"));
+                        return InteractionResult.CONSUME;
+                    }
+                    if (!fs.quenched()) {
+                        player.sendOverlayMessage(Component.translatable("msg.earth_forging.whetstone.needs_quench"));
+                        return InteractionResult.CONSUME;
+                    }
+                }
                 boolean repaired = target.getDamageValue() > 0;
                 if (repaired) {
                     target.setDamageValue(Math.max(0, target.getDamageValue() - 25));
                 }
-                ForgingState fs = target.get(EarthCoreComponents.FORGING_STATE.get());
                 boolean honed = false;
                 if (fs != null && fs.structuralStress() > 0) {
                     target.set(EarthCoreComponents.FORGING_STATE.get(), new ForgingState(
-                            fs.alloyPermille(), fs.temperatureK(), fs.spineStrikes(), fs.edgeStrikes() + 1, fs.tipStrikes(),
+                            fs.alloyPermille(), fs.temperatureK(), fs.spineStrikes(), Math.min(8, fs.edgeStrikes() + 1), fs.tipStrikes(),
                             fs.quenched(), fs.quenchMedium(), fs.quenchSpiritPpm(), fs.tempered(), fs.temperCycles(),
                             Math.max(0, fs.structuralStress() - 25), fs.foldingCount()));
                     honed = true;

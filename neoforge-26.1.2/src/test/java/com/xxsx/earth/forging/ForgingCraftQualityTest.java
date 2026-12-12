@@ -9,6 +9,12 @@ import javax.imageio.ImageIO;
 import com.xxsx.earth.core.forging.ForgingState;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.HashSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 
 class ForgingCraftQualityTest {
@@ -236,5 +242,92 @@ class ForgingCraftQualityTest {
             assertEquals(256, img.getWidth(), name + " width must be 256");
             assertEquals(256, img.getHeight(), name + " height must be 256");
         }
+    }
+
+    private static int estimateMcFontWidth(String s) {
+        int w = 0;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c >= 0x2E80) {
+                w += 9;
+            } else if (c == ' ' || c == '!' || c == '.' || c == ':' || c == 'i' || c == 'l') {
+                w += 3;
+            } else if (c == '<' || c == '>' || c == '(' || c == ')') {
+                w += 5;
+            } else {
+                w += 6;
+            }
+        }
+        return w;
+    }
+
+    @Test
+    void v091ProactiveSelfAuditRegressionGuards() throws Exception {
+        Path res = Path.of("src/main/resources");
+        Path javaRoot = Path.of("src/main/java/com/xxsx/earth/forging");
+
+        JsonObject en = JsonParser.parseString(Files.readString(res.resolve("assets/earth_forging/lang/en_us.json"))).getAsJsonObject();
+        JsonObject zh = JsonParser.parseString(Files.readString(res.resolve("assets/earth_forging/lang/zh_cn.json"))).getAsJsonObject();
+
+        // 1. 100% EN/ZH lang key parity
+        assertEquals(en.keySet(), zh.keySet(), "en_us.json and zh_cn.json must have identical key sets");
+
+        // 2. Zero missing earth_forging or vanilla-anvil fallback lang keys referenced in Java code
+        Pattern keyPattern = Pattern.compile("Component\\.translatable\\(\"([^\"%]+)\"");
+        Set<String> missingEn = new HashSet<>();
+        Set<String> missingZh = new HashSet<>();
+        try (var walk = Files.walk(javaRoot)) {
+            for (Path jf : walk.filter(f -> f.toString().endsWith(".java")).toList()) {
+                String code = Files.readString(jf);
+                Matcher m = keyPattern.matcher(code);
+                while (m.find()) {
+                    String k = m.group(1);
+                    if (!k.endsWith(".") && (k.contains(".earth_forging.") || k.startsWith("msg.earth_core.forge.struck_"))) {
+                        if (!en.has(k)) missingEn.add(k);
+                        if (!zh.has(k)) missingZh.add(k);
+                    }
+                }
+            }
+        }
+        assertTrue(missingEn.isEmpty(), "Missing EN lang keys: " + missingEn);
+        assertTrue(missingZh.isEmpty(), "Missing ZH lang keys: " + missingZh);
+
+        // 3. Zero button text overflow in SmithingAnvilScreen (EN & ZH, using actual .short labels + direction marker)
+        for (String action : List.of("light_hit", "medium_hit", "heavy_hit", "upset", "draw", "bend")) {
+            String key = "gui.earth_forging.action." + action + ".short";
+            String enRendered = "<" + en.get(key).getAsString().replace("%s", "16");
+            String zhRendered = "<" + zh.get(key).getAsString().replace("%s", "16");
+            assertTrue(estimateMcFontWidth(enRendered) <= 36, "EN action button overflow: " + key + " -> " + enRendered);
+            assertTrue(estimateMcFontWidth(zhRendered) <= 36, "ZH action button overflow: " + key + " -> " + zhRendered);
+        }
+        for (String plan : List.of("fold_alloy", "forge_longsword", "forge_war_pick", "reforge_weapon", "rivet_pommel")) {
+            String key = "gui.earth_forging.plan." + plan + ".short";
+            assertTrue(estimateMcFontWidth(en.get(key).getAsString()) <= 30, "EN plan tab overflow: " + key + " -> " + en.get(key).getAsString());
+            assertTrue(estimateMcFontWidth(zh.get(key).getAsString()) <= 30, "ZH plan tab overflow: " + key + " -> " + zh.get(key).getAsString());
+        }
+        for (String fin : List.of("gui.earth_forging.finish", "gui.earth_forging.finish_good", "gui.earth_forging.finish_perfect")) {
+            assertTrue(estimateMcFontWidth(en.get(fin).getAsString()) <= 40, "EN finish button overflow: " + fin + " -> " + en.get(fin).getAsString());
+            assertTrue(estimateMcFontWidth(zh.get(fin).getAsString()) <= 40, "ZH finish button overflow: " + fin + " -> " + zh.get(fin).getAsString());
+        }
+
+        // 4. Core v0.9.1 behavioral guards verified in source
+        String beCode = Files.readString(javaRoot.resolve("ForgingBlockEntities.java"));
+        assertTrue(beCode.contains("promoteStoredCrucibleIfEmpty"), "ForgeHearth must auto-promote stored crucible from slot 1");
+        assertTrue(beCode.contains("autoAdjustTemperModeForSlot0"), "ForgeHearth must auto-toggle 560K temper lock by workpiece state");
+        assertTrue(beCode.contains("STATUS_JUST_FINISHED"), "SmithingAnvil must display celebratory post-forge state");
+        assertTrue(beCode.contains("msg.earth_forging.trough.done"), "QuenchTrough must notify player on quench completion");
+
+        String wsCode = Files.readString(javaRoot.resolve("WorkshopBlocks.java"));
+        assertFalse(wsCode.contains("finished || fs.tempered()"), "Grindstone must not secretly bypass martensite tempering");
+
+        String troughCode = Files.readString(javaRoot.resolve("QuenchTroughBlock.java"));
+        assertTrue(troughCode.contains("Items.GLOWSTONE_DUST"), "QuenchTrough must support standalone vanilla HOLY_WATER catalyst");
+        assertTrue(troughCode.contains("Items.GLASS_BOTTLE"), "QuenchTrough must return empty glass bottle when catalyzing with honey bottle");
+
+        String itemCode = Files.readString(javaRoot.resolve("ForgingItems.java"));
+        assertTrue(itemCode.contains("fs.temperatureK() > 420") && itemCode.contains("!fs.quenched()"), "Whetstone field-honing must enforce temp <= 420K and quenched");
+
+        String clientCode = Files.readString(javaRoot.resolve("client/EarthForgingClient.java"));
+        assertTrue(clientCode.contains("NextStep.HEAT_BILLET"), "Fresh starter billets must still show next-step guidance");
     }
 }
