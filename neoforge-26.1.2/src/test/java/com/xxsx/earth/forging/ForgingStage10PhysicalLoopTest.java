@@ -60,9 +60,9 @@ class ForgingStage10PhysicalLoopTest {
         assertFalse(Files.exists(res.resolve("data/earth_forging/recipe/damascus_sword.json")));
         assertFalse(Files.exists(res.resolve("data/earth_forging/recipe/damascus_war_pick.json")));
 
-        assertEquals("0.8.1", EarthForging.VERSION);
+        assertEquals("0.9.0", EarthForging.VERSION);
         String modsToml = Files.readString(res.resolve("META-INF/neoforge.mods.toml"));
-        assertTrue(modsToml.contains("version = \"0.8.1\""));
+        assertTrue(modsToml.contains("version = \"0.9.0\""));
 
         String mainSrc = Files.readString(Path.of("src/main/java/com/xxsx/earth/forging/EarthForging.java"));
         assertTrue(mainSrc.contains("ForgingBlockEntities.BLOCK_ENTITY_TYPES.register(modEventBus)"),

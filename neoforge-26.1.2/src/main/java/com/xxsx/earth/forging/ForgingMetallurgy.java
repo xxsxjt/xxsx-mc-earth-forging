@@ -487,4 +487,55 @@ public final class ForgingMetallurgy {
         int bl = Math.round(ab + (bb - ab) * clamped);
         return 0xFF000000 | (r << 16) | (g << 8) | bl;
     }
+
+    public static String recommendedQuenchMedium(AlloyClass cls) {
+        if (cls == null) return "oil";
+        return switch (cls) {
+            case NETHERITE_METEOR -> "lava";
+            case GILDED_ALLOY -> "holy_water";
+            case SPIRIT_ALLOY -> "spirit_spring";
+            case BRONZE -> "brine";
+            case HIGH_CARBON_STEEL, DAMASCUS_STEEL, MILD_STEEL, CAST_IRON -> "oil";
+            default -> "water";
+        };
+    }
+
+    public enum NextStep {
+        HEAT_BILLET("heat_billet"),
+        FORGE_ON_ANVIL("forge_on_anvil"),
+        REHEAT_FOR_QUENCH("reheat_for_quench"),
+        QUENCH_NOW("quench_now"),
+        RINSE_COOL_LAVA("rinse_cool_lava"),
+        TEMPER_ON_HEARTH("temper_on_hearth"),
+        GRIND_OR_POMMEL("grind_or_pommel"),
+        MASTERWORK_DONE("masterwork_done");
+
+        private final String id;
+        NextStep(String id) { this.id = id; }
+        public String translationKey() { return "tooltip.earth_forging.next_step." + id; }
+    }
+
+    public static NextStep evaluateNextStep(ForgingState state, boolean isWeapon) {
+        if (state == null) {
+            return isWeapon ? NextStep.REHEAT_FOR_QUENCH : NextStep.HEAT_BILLET;
+        }
+        AlloyClass cls = classify(state);
+        if (!isWeapon) {
+            return state.temperatureK() >= cls.minForgeTempK() ? NextStep.FORGE_ON_ANVIL : NextStep.HEAT_BILLET;
+        }
+        if (!state.quenched()) {
+            return state.temperatureK() >= 900 ? NextStep.QUENCH_NOW : NextStep.REHEAT_FOR_QUENCH;
+        }
+        if (state.temperatureK() > WorkshopBlocks.GRINDSTONE_MAX_TEMP_K) {
+            return NextStep.RINSE_COOL_LAVA;
+        }
+        CombatProfile prof = evaluateCombatProfile(state);
+        if (!state.tempered() || prof.brittleChipChance() >= 0.08F) {
+            return NextStep.TEMPER_ON_HEARTH;
+        }
+        if (state.structuralStress() > 25) {
+            return NextStep.GRIND_OR_POMMEL;
+        }
+        return NextStep.MASTERWORK_DONE;
+    }
 }

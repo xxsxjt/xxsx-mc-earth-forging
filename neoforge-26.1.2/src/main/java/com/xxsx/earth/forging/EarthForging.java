@@ -28,7 +28,7 @@ import org.slf4j.LoggerFactory;
 @Mod(EarthForging.MODID)
 public final class EarthForging {
     public static final String MODID = "earth_forging";
-    public static final String VERSION = "0.8.1";
+    public static final String VERSION = "0.9.0";
     public static final Logger LOGGER = LoggerFactory.getLogger(MODID);
 
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MODID);
@@ -37,6 +37,8 @@ public final class EarthForging {
             DeferredRegister.create(Registries.MENU, MODID);
     public static final DeferredHolder<MenuType<?>, MenuType<SmithingAnvilMenu>> SMITHING_ANVIL_MENU =
             MENUS.register("smithing_anvil", () -> IMenuTypeExtension.create(SmithingAnvilMenu::new));
+    public static final DeferredHolder<MenuType<?>, MenuType<ForgeHearthMenu>> FORGE_HEARTH_MENU =
+            MENUS.register("forge_hearth", () -> IMenuTypeExtension.create(ForgeHearthMenu::new));
 
     public static final DeferredRegister<CreativeModeTab> TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);

@@ -36,6 +36,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -182,45 +183,185 @@ public final class ForgingBlockEntities {
         }
     }
 
-    public static final class ForgeHearthBlockEntity extends AbstractWorkshopStationBlockEntity {
+    public static final class ForgeHearthBlockEntity extends AbstractWorkshopStationBlockEntity implements MenuProvider {
+        public static final int TOTAL_SLOTS = 9;
+        public static final int SLOT_FUEL = 2;
+        public static final int SLOT_CRUCIBLE_FIRST = 3;
+        public static final int TEMPER_CAP_K = 560;
+
         private int fuelTicks;
         private int smeltTicks;
         private int heatTickCounter;
-        private final List<String> crucibleCharges = new ArrayList<>();
+        private boolean smeltActive;
+        private boolean temperMode;
+
+        private final ContainerData containerData = new ContainerData() {
+            @Override
+            public int get(int index) {
+                return switch (index) {
+                    case ForgeHearthMenu.IDX_HEAT_LEVEL -> getBlockState().hasProperty(ForgeHearthBlock.HEAT_LEVEL)
+                            ? getBlockState().getValue(ForgeHearthBlock.HEAT_LEVEL) : 0;
+                    case ForgeHearthMenu.IDX_FUEL_SEC -> getFuelSeconds();
+                    case ForgeHearthMenu.IDX_SMELT_PERCENT -> getSmeltPercent();
+                    case ForgeHearthMenu.IDX_SMELT_ACTIVE -> smeltActive ? 1 : 0;
+                    case ForgeHearthMenu.IDX_WORKPIECE_TEMP -> getWorkpieceTempK();
+                    case ForgeHearthMenu.IDX_TEMPER_MODE -> temperMode ? 1 : 0;
+                    case ForgeHearthMenu.IDX_PREVIEW_ALLOY -> previewAlloyClass().ordinal();
+                    case ForgeHearthMenu.IDX_NEEDS_WHITE_HEAT -> needsWhiteHeatNow() ? 1 : 0;
+                    case ForgeHearthMenu.IDX_CHARGE_COUNT -> crucibleCharges().size();
+                    default -> 0;
+                };
+            }
+
+            @Override
+            public void set(int index, int value) {
+                switch (index) {
+                    case ForgeHearthMenu.IDX_SMELT_ACTIVE -> smeltActive = value > 0;
+                    case ForgeHearthMenu.IDX_TEMPER_MODE -> temperMode = value > 0;
+                    default -> {}
+                }
+            }
+
+            @Override
+            public int getCount() {
+                return ForgeHearthMenu.DATA_COUNT;
+            }
+        };
 
         public ForgeHearthBlockEntity(BlockPos pos, BlockState state) {
-            super(FORGE_HEARTH_BE.get(), pos, state, 2);
+            super(FORGE_HEARTH_BE.get(), pos, state, TOTAL_SLOTS);
         }
 
+        public ContainerData containerData() { return containerData; }
         public int fuelTicks() { return fuelTicks; }
         public int smeltTicks() { return smeltTicks; }
-        public List<String> crucibleCharges() { return Collections.unmodifiableList(crucibleCharges); }
+        public boolean isSmeltActive() { return smeltActive; }
+        public boolean isTemperMode() { return temperMode; }
+
+        @Override
+        public ItemStack getSecondaryDisplayItem() {
+            if (!items.get(1).isEmpty()) {
+                return items.get(1);
+            }
+            if (hasCrucibleLoaded()) {
+                for (int i = 0; i < ForgingMetallurgy.MAX_CRUCIBLE_CHARGES; i++) {
+                    ItemStack s = items.get(SLOT_CRUCIBLE_FIRST + i);
+                    if (!s.isEmpty()) return s;
+                }
+            }
+            return ItemStack.EMPTY;
+        }
+
+        public ItemStack getStoredCrucibleBackup() {
+            return items.get(1);
+        }
+
+        public List<String> crucibleCharges() {
+            List<String> out = new ArrayList<>();
+            for (int i = 0; i < ForgingMetallurgy.MAX_CRUCIBLE_CHARGES; i++) {
+                ItemStack s = items.get(SLOT_CRUCIBLE_FIRST + i);
+                if (!s.isEmpty()) {
+                    out.add(BuiltInRegistries.ITEM.getKey(s.getItem()).toString());
+                }
+            }
+            return Collections.unmodifiableList(out);
+        }
 
         public boolean addCrucibleCharge(String itemId, ItemStack visualSample) {
-            if (!hasCrucibleLoaded() || crucibleCharges.size() >= ForgingMetallurgy.MAX_CRUCIBLE_CHARGES) {
+            if (!hasCrucibleLoaded() || visualSample == null || visualSample.isEmpty()) {
                 return false;
             }
-            crucibleCharges.add(itemId);
-            if (items.get(1).isEmpty() && visualSample != null && !visualSample.isEmpty()) {
-                items.set(1, visualSample.copyWithCount(1));
+            for (int i = 0; i < ForgingMetallurgy.MAX_CRUCIBLE_CHARGES; i++) {
+                int slot = SLOT_CRUCIBLE_FIRST + i;
+                if (items.get(slot).isEmpty()) {
+                    items.set(slot, visualSample.copyWithCount(1));
+                    this.smeltActive = false;
+                    this.smeltTicks = 0;
+                    syncToClient();
+                    return true;
+                }
             }
-            this.smeltTicks = 0; // Reset pour timer so player has 4s to add more elements!
-            syncToClient();
-            return true;
+            return false;
         }
 
         public void clearCrucibleCharges() {
-            this.crucibleCharges.clear();
+            for (int i = 0; i < ForgingMetallurgy.MAX_CRUCIBLE_CHARGES; i++) {
+                items.set(SLOT_CRUCIBLE_FIRST + i, ItemStack.EMPTY);
+            }
+            this.smeltActive = false;
             this.smeltTicks = 0;
             syncToClient();
         }
 
-        public Map<String, Integer> previewCrucibleAlloy() {
-            if (crucibleCharges.isEmpty() && !items.get(1).isEmpty()) {
-                Identifier id = BuiltInRegistries.ITEM.getKey(items.get(1).getItem());
-                return ForgingMetallurgy.computeCrucibleAlloy(List.of(id.toString()));
+        public void stopSmeltIfEmpty() {
+            if (!hasCrucibleLoaded() || crucibleCharges().isEmpty()) {
+                this.smeltActive = false;
+                this.smeltTicks = 0;
             }
-            return ForgingMetallurgy.computeCrucibleAlloy(crucibleCharges);
+        }
+
+        public Map<String, Integer> previewCrucibleAlloy() {
+            List<String> charges = crucibleCharges();
+            if (charges.isEmpty()) {
+                return Map.of("fe", 1000);
+            }
+            return ForgingMetallurgy.computeCrucibleAlloy(charges);
+        }
+
+        public ForgingMetallurgy.AlloyClass previewAlloyClass() {
+            if (hasCrucibleLoaded()) {
+                List<String> charges = crucibleCharges();
+                if (charges.isEmpty()) return ForgingMetallurgy.AlloyClass.WROUGHT_IRON;
+                return ForgingMetallurgy.classify(ForgingMetallurgy.computeCrucibleAlloy(charges), 0);
+            }
+            ItemStack wp = items.get(0);
+            if (!wp.isEmpty()) {
+                ForgingState fs = wp.get(EarthCoreComponents.FORGING_STATE.get());
+                if (fs != null) return ForgingMetallurgy.classify(fs);
+            }
+            return ForgingMetallurgy.AlloyClass.WROUGHT_IRON;
+        }
+
+        public boolean needsWhiteHeatNow() {
+            List<String> charges = crucibleCharges();
+            if (charges.isEmpty()) return false;
+            int heat = getBlockState().hasProperty(ForgeHearthBlock.HEAT_LEVEL)
+                    ? getBlockState().getValue(ForgeHearthBlock.HEAT_LEVEL) : 0;
+            return ForgingMetallurgy.requiresWhiteHeatWithoutGold(charges) && heat < 3;
+        }
+
+        public void toggleTemperMode() {
+            this.temperMode = !this.temperMode;
+            syncToClient();
+        }
+
+        public boolean triggerManualSmelt(Player player) {
+            if (!(level instanceof ServerLevel sl)) return false;
+            int heat = getBlockState().hasProperty(ForgeHearthBlock.HEAT_LEVEL)
+                    ? getBlockState().getValue(ForgeHearthBlock.HEAT_LEVEL) : 0;
+            if (!hasCrucibleLoaded()) {
+                sl.playSound(null, worldPosition, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 0.45F, 1.5F);
+                return false;
+            }
+            List<String> charges = crucibleCharges();
+            if (charges.isEmpty()) {
+                sl.playSound(null, worldPosition, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 0.45F, 1.5F);
+                return false;
+            }
+            if (heat < 2) {
+                sl.playSound(null, worldPosition, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 0.45F, 1.5F);
+                return false;
+            }
+            if (ForgingMetallurgy.requiresWhiteHeatWithoutGold(charges) && heat < 3) {
+                sl.playSound(null, worldPosition, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 0.45F, 1.5F);
+                return false;
+            }
+            this.smeltActive = true;
+            this.smeltTicks = 0;
+            sl.playSound(null, worldPosition, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 0.75F, 1.15F);
+            sl.sendParticles(ParticleTypes.LAVA, worldPosition.getX() + 0.5, worldPosition.getY() + 1.08, worldPosition.getZ() + 0.5, 6, 0.16, 0.08, 0.16, 0.02);
+            syncToClient();
+            return true;
         }
 
         public void boostWorkpieceTemp(int deltaK) {
@@ -232,7 +373,8 @@ public final class ForgingBlockEntities {
             if (fs == null) {
                 fs = initialStateFor(wp);
             }
-            int boosted = Math.min(1680, fs.temperatureK() + Math.max(0, deltaK));
+            int cap = this.temperMode ? TEMPER_CAP_K : 1680;
+            int boosted = Math.min(cap, fs.temperatureK() + Math.max(0, deltaK));
             wp.set(EarthCoreComponents.FORGING_STATE.get(), new ForgingState(
                     fs.alloyPermille(), boosted,
                     fs.spineStrikes(), fs.edgeStrikes(), fs.tipStrikes(),
@@ -256,7 +398,8 @@ public final class ForgingBlockEntities {
         }
 
         public int getSmeltPercent() {
-            return Math.min(100, Math.max(0, (int) Math.round(getProgressRatio() * 100.0F)));
+            if (!smeltActive) return 0;
+            return Math.min(100, Math.max(0, Math.round((smeltTicks / (float) ForgingDisciplineMath.CRUCIBLE_SMELT_TICKS) * 100.0F)));
         }
 
         public boolean hasCrucibleLoaded() {
@@ -264,11 +407,33 @@ public final class ForgingBlockEntities {
         }
 
         public boolean isSmelting() {
-            return hasCrucibleLoaded() && (!crucibleCharges.isEmpty() || !getSecondaryDisplayItem().isEmpty());
+            return smeltActive && hasCrucibleLoaded() && !crucibleCharges().isEmpty();
         }
 
         public void resetSmeltProgress() {
+            this.smeltActive = false;
             this.smeltTicks = 0;
+        }
+
+        @Override
+        public void setItem(int slot, ItemStack stack) {
+            super.setItem(slot, stack);
+            if (slot == 0 || (slot >= SLOT_CRUCIBLE_FIRST && slot < TOTAL_SLOTS)) {
+                if (this.smeltActive && (!hasCrucibleLoaded() || crucibleCharges().isEmpty())) {
+                    this.smeltActive = false;
+                    this.smeltTicks = 0;
+                }
+            }
+        }
+
+        @Override
+        public Component getDisplayName() {
+            return Component.translatable("block.earth_forging.forge_hearth");
+        }
+
+        @Override
+        public AbstractContainerMenu createMenu(int containerId, Inventory playerInv, Player player) {
+            return new ForgeHearthMenu(containerId, playerInv, this);
         }
 
         @Override
@@ -284,10 +449,43 @@ public final class ForgingBlockEntities {
             return 0.0F;
         }
 
+        private static int tryAutoConsumeFuelSlot(Level level, BlockPos pos, BlockState state, ForgeHearthBlockEntity be, int currentHeat) {
+            ItemStack fuel = be.items.get(SLOT_FUEL);
+            if (fuel.isEmpty() || !ForgeHearthMenu.isFuelItem(fuel)) {
+                return currentHeat;
+            }
+            boolean isBlaze = fuel.is(Items.BLAZE_ROD) || fuel.is(Items.BLAZE_POWDER) || fuel.is(Items.FIRE_CHARGE);
+            int addTicks = fuel.is(Items.BLAZE_ROD) ? 3600
+                    : (fuel.is(Items.COAL) || fuel.is(Items.CHARCOAL) ? 1800 : 1200);
+            int targetHeat = isBlaze ? 3 : Math.max(2, currentHeat);
+            fuel.shrink(1);
+            be.fuelTicks = Math.min(24000, be.fuelTicks + addTicks);
+            if (targetHeat != currentHeat) {
+                level.setBlock(pos, state.setValue(ForgeHearthBlock.HEAT_LEVEL, targetHeat), Block.UPDATE_ALL);
+            }
+            if (level instanceof ServerLevel sl) {
+                sl.playSound(null, pos, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 0.55F, 1.0F + targetHeat * 0.08F);
+                sl.sendParticles(ParticleTypes.FLAME, pos.getX() + 0.5, pos.getY() + 1.05, pos.getZ() + 0.5, 6, 0.2, 0.08, 0.2, 0.02);
+            }
+            be.syncToClient();
+            return targetHeat;
+        }
+
         public static void serverTick(Level level, BlockPos pos, BlockState state, ForgeHearthBlockEntity be) {
             int heat = state.getValue(ForgeHearthBlock.HEAT_LEVEL);
+
+            // 0. Auto-feed from Fuel Slot (Slot 2) when fuel runs out or hearth is unlit
+            if (be.fuelTicks <= 0) {
+                int refueledHeat = tryAutoConsumeFuelSlot(level, pos, state, be, heat);
+                if (refueledHeat != heat) {
+                    heat = refueledHeat;
+                    state = level.getBlockState(pos);
+                }
+            }
+
             if (heat <= 0) {
-                if (be.smeltTicks > 0) {
+                if (be.smeltTicks > 0 || be.smeltActive) {
+                    be.smeltActive = false;
                     be.smeltTicks = Math.max(0, be.smeltTicks - 2);
                     if (be.smeltTicks == 0) be.syncToClient();
                 }
@@ -318,75 +516,85 @@ public final class ForgingBlockEntities {
                     sl.sendParticles(ParticleTypes.FLAME, pos.getX() + 0.5, pos.getY() + 1.05, pos.getZ() + 0.5, 2, 0.2, 0.08, 0.2, 0.01);
                 }
                 if (be.fuelTicks == 0) {
-                    int nextHeat = Math.max(0, heat - 1);
-                    level.setBlock(pos, state.setValue(ForgeHearthBlock.HEAT_LEVEL, nextHeat), Block.UPDATE_ALL);
-                    if (nextHeat > 0) {
-                        be.fuelTicks = 300;
+                    int refueled = tryAutoConsumeFuelSlot(level, pos, state, be, heat);
+                    if (be.fuelTicks <= 0) {
+                        int nextHeat = Math.max(0, refueled - 1);
+                        level.setBlock(pos, state.setValue(ForgeHearthBlock.HEAT_LEVEL, nextHeat), Block.UPDATE_ALL);
+                        if (nextHeat > 0) {
+                            be.fuelTicks = 300;
+                        }
+                        be.syncToClient();
+                        return;
                     }
+                }
+            }
+
+            // 2. Explicit Player-Triggered Crucible Smelting (zero blind auto-pour!)
+            if (be.smeltActive) {
+                List<String> effectiveCharges = be.crucibleCharges();
+                if (!be.hasCrucibleLoaded() || effectiveCharges.isEmpty() || heat < 2) {
+                    be.smeltActive = false;
+                    be.smeltTicks = 0;
                     be.syncToClient();
+                } else {
+                    boolean needsWhite = ForgingMetallurgy.requiresWhiteHeatWithoutGold(effectiveCharges);
+                    if (needsWhite && heat < 3) {
+                        if (level instanceof ServerLevel sl && sl.getGameTime() % 25 == 0) {
+                            sl.sendParticles(ParticleTypes.SMOKE, pos.getX() + 0.5, pos.getY() + 1.12, pos.getZ() + 0.5, 2, 0.12, 0.06, 0.12, 0.02);
+                        }
+                    } else {
+                        int speed = heat >= 3 ? 2 : 1;
+                        be.smeltTicks += speed;
+                        if (level instanceof ServerLevel sl && be.smeltTicks % 8 == 0) {
+                            sl.sendParticles(ParticleTypes.LAVA, pos.getX() + 0.5, pos.getY() + 1.12, pos.getZ() + 0.5, 2, 0.12, 0.06, 0.12, 0.02);
+                            sl.sendParticles(ParticleTypes.FLAME, pos.getX() + 0.5, pos.getY() + 1.08, pos.getZ() + 0.5, 2, 0.15, 0.08, 0.15, 0.015);
+                        }
+                        if (be.smeltTicks >= ForgingDisciplineMath.CRUCIBLE_SMELT_TICKS) {
+                            Map<String, Integer> permille = ForgingMetallurgy.computeCrucibleAlloy(effectiveCharges);
+                            int pourTemp = heat >= 3 ? 1360 : 1180;
+                            ItemStack billet = new ItemStack(EarthForging.ALLOY_BILLET.get(), 1);
+                            billet.set(EarthCoreComponents.FORGING_STATE.get(), new ForgingState(
+                                    permille, pourTemp, 0, 0, 0, false, "none", 0, false, 0, 10, 0));
+                            // Consume crucible slots 3..8, pour Alloy Billet into slot 0, park reusable Crucible Pot in slot 1
+                            for (int i = 0; i < ForgingMetallurgy.MAX_CRUCIBLE_CHARGES; i++) {
+                                be.items.set(SLOT_CRUCIBLE_FIRST + i, ItemStack.EMPTY);
+                            }
+                            be.items.set(0, billet);
+                            be.items.set(1, new ItemStack(EarthForging.CRUCIBLE_POT.get(), 1));
+                            be.smeltActive = false;
+                            be.smeltTicks = 0;
+                            if (level instanceof ServerLevel sl) {
+                                sl.playSound(null, pos, SoundEvents.LAVA_EXTINGUISH, SoundSource.BLOCKS, 0.8F, 1.25F);
+                                sl.playSound(null, pos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.55F, 1.35F);
+                                sl.sendParticles(ParticleTypes.LAVA, pos.getX() + 0.5, pos.getY() + 1.15, pos.getZ() + 0.5, 14, 0.22, 0.14, 0.22, 0.04);
+                            }
+                            be.syncToClient();
+                        } else if (be.smeltTicks % 10 == 0) {
+                            be.syncToClient();
+                        }
+                    }
                     return;
                 }
             }
 
-            // 2. Multi-ingredient Crucible Smelting (Heat >= 2; Netherite without Gold flux demands Heat == 3)
-            if (be.isSmelting() && heat >= 2) {
-                List<String> effectiveCharges = new ArrayList<>(be.crucibleCharges);
-                if (effectiveCharges.isEmpty() && !be.items.get(1).isEmpty()) {
-                    effectiveCharges.add(BuiltInRegistries.ITEM.getKey(be.items.get(1).getItem()).toString());
-                }
-                boolean needsWhite = ForgingMetallurgy.requiresWhiteHeatWithoutGold(effectiveCharges);
-                if (needsWhite && heat < 3) {
-                    if (level instanceof ServerLevel sl && sl.getGameTime() % 25 == 0) {
-                        sl.sendParticles(ParticleTypes.SMOKE, pos.getX() + 0.5, pos.getY() + 1.12, pos.getZ() + 0.5, 2, 0.12, 0.06, 0.12, 0.02);
-                    }
-                } else {
-                    int speed = heat >= 3 ? 2 : 1;
-                    be.smeltTicks += speed;
-                    if (level instanceof ServerLevel sl && be.smeltTicks % 8 == 0) {
-                        sl.sendParticles(ParticleTypes.LAVA, pos.getX() + 0.5, pos.getY() + 1.12, pos.getZ() + 0.5, 2, 0.12, 0.06, 0.12, 0.02);
-                        sl.sendParticles(ParticleTypes.FLAME, pos.getX() + 0.5, pos.getY() + 1.08, pos.getZ() + 0.5, 2, 0.15, 0.08, 0.15, 0.015);
-                    }
-                    if (be.smeltTicks >= ForgingDisciplineMath.CRUCIBLE_SMELT_TICKS) {
-                        Map<String, Integer> permille = ForgingMetallurgy.computeCrucibleAlloy(effectiveCharges);
-                        int pourTemp = heat >= 3 ? 1360 : 1180;
-                        ItemStack billet = new ItemStack(EarthForging.ALLOY_BILLET.get(), 1);
-                        billet.set(EarthCoreComponents.FORGING_STATE.get(), new ForgingState(
-                                permille, pourTemp, 0, 0, 0, false, "none", 0, false, 0, 10, 0));
-                        // Pour finished Alloy Billet into slot 0 and preserve reusable Crucible Pot in slot 1
-                        be.items.set(0, billet);
-                        be.items.set(1, new ItemStack(EarthForging.CRUCIBLE_POT.get(), 1));
-                        be.crucibleCharges.clear();
-                        be.smeltTicks = 0;
-                        if (level instanceof ServerLevel sl) {
-                            sl.playSound(null, pos, SoundEvents.LAVA_EXTINGUISH, SoundSource.BLOCKS, 0.8F, 1.25F);
-                            sl.playSound(null, pos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.55F, 1.35F);
-                            sl.sendParticles(ParticleTypes.LAVA, pos.getX() + 0.5, pos.getY() + 1.15, pos.getZ() + 0.5, 14, 0.22, 0.14, 0.22, 0.04);
-                        }
-                        be.syncToClient();
-                    } else if (be.smeltTicks % 10 == 0) {
-                        be.syncToClient();
-                    }
-                }
-                return;
-            }
-
-            // 3. Continuous workpiece heating & 450-660 K Tempering celebration!
+            // 3. Controlled Workpiece Heating & Safe Temper Mode (locks cap at 560 K to prevent >960 K quench wipe!)
             ItemStack primary = be.items.get(0);
             if (!primary.isEmpty() && !primary.is(EarthForging.CRUCIBLE_POT.get())) {
                 be.heatTickCounter++;
                 if (be.heatTickCounter >= 10) {
                     be.heatTickCounter = 0;
                     int hearthTemp = ForgingDisciplineMath.hearthTemperatureK(heat);
+                    int targetTemp = be.temperMode ? Math.min(hearthTemp, TEMPER_CAP_K) : hearthTemp;
                     ForgingState cur = primary.get(EarthCoreComponents.FORGING_STATE.get());
                     if (cur == null) {
                         cur = initialStateFor(primary);
                     }
-                    if (cur.temperatureK() < hearthTemp - 10) {
-                        ForgingState next = EarthCoreApi.forgingCraft().heat(cur, hearthTemp, 0.24D);
+                    if (cur.temperatureK() < targetTemp - 10) {
+                        ForgingState next = EarthCoreApi.forgingCraft().heat(cur, targetTemp, 0.24D);
                         primary.set(EarthCoreComponents.FORGING_STATE.get(), next);
                         if (level instanceof ServerLevel sl) {
-                            sl.sendParticles(ParticleTypes.FLAME, pos.getX() + 0.5, pos.getY() + 1.08, pos.getZ() + 0.5, 2, 0.14, 0.06, 0.14, 0.01);
-                            // Celebratory tempering cue when quenched blade hits 450..660 K temper window!
+                            sl.sendParticles(be.temperMode ? ParticleTypes.SMOKE : ParticleTypes.FLAME,
+                                    pos.getX() + 0.5, pos.getY() + 1.08, pos.getZ() + 0.5, 2, 0.14, 0.06, 0.14, 0.01);
                             if (next.temperCycles() > cur.temperCycles()) {
                                 sl.playSound(null, pos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.75F, 1.5F);
                                 sl.sendParticles(ParticleTypes.ENCHANT, pos.getX() + 0.5, pos.getY() + 1.18, pos.getZ() + 0.5, 18, 0.25, 0.20, 0.25, 0.08);
@@ -397,13 +605,17 @@ public final class ForgingBlockEntities {
                                                         next.temperCycles(), next.structuralStress()).withStyle(ChatFormatting.AQUA), true));
                             }
                             ForgingMetallurgy.AlloyClass cls = ForgingMetallurgy.classify(next);
-                            if (next.temperatureK() >= cls.sweetMinK() && cur.temperatureK() < cls.sweetMinK()) {
+                            if (!be.temperMode && next.temperatureK() >= cls.sweetMinK() && cur.temperatureK() < cls.sweetMinK()) {
                                 sl.playSound(null, pos, SoundEvents.FIRE_AMBIENT, SoundSource.BLOCKS, 0.7F, 1.3F);
                                 sl.sendParticles(ParticleTypes.LAVA, pos.getX() + 0.5, pos.getY() + 1.12, pos.getZ() + 0.5, 6, 0.18, 0.1, 0.18, 0.03);
                             }
                         }
                         be.syncToClient();
-                    } else if (cur.temperatureK() >= WorkshopBlocks.HOT_FORGE_MIN_TEMP_K
+                    } else if (be.temperMode && cur.temperatureK() > TEMPER_CAP_K + 20) {
+                        int cooled = ForgingDisciplineMath.coolTempBy(cur.temperatureK(), 30, TEMPER_CAP_K);
+                        primary.set(EarthCoreComponents.FORGING_STATE.get(), cur.withTemperature(cooled));
+                        be.syncToClient();
+                    } else if (!be.temperMode && cur.temperatureK() >= WorkshopBlocks.HOT_FORGE_MIN_TEMP_K
                             && level instanceof ServerLevel sl && sl.getGameTime() % 40 == 0) {
                         sl.sendParticles(ParticleTypes.LAVA, pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, 1, 0.12, 0.06, 0.12, 0.01);
                     }
@@ -431,25 +643,19 @@ public final class ForgingBlockEntities {
             ContainerHelper.saveAllItems(output, items);
             output.putInt("fuel_ticks", fuelTicks);
             output.putInt("smelt_ticks", smeltTicks);
-            output.putString("crucible_charges", String.join(";", crucibleCharges));
+            output.putBoolean("smelt_active", smeltActive);
+            output.putBoolean("temper_mode", temperMode);
         }
 
         @Override
         protected void loadAdditional(ValueInput input) {
             super.loadAdditional(input);
-            this.items = NonNullList.withSize(2, ItemStack.EMPTY);
+            this.items = NonNullList.withSize(TOTAL_SLOTS, ItemStack.EMPTY);
             ContainerHelper.loadAllItems(input, items);
             this.fuelTicks = Math.max(0, input.getIntOr("fuel_ticks", 0));
             this.smeltTicks = Math.max(0, input.getIntOr("smelt_ticks", 0));
-            this.crucibleCharges.clear();
-            String raw = input.getStringOr("crucible_charges", "");
-            if (!raw.isBlank()) {
-                for (String token : raw.split(";")) {
-                    if (!token.isBlank() && this.crucibleCharges.size() < ForgingMetallurgy.MAX_CRUCIBLE_CHARGES) {
-                        this.crucibleCharges.add(token.trim());
-                    }
-                }
-            }
+            this.smeltActive = input.getBooleanOr("smelt_active", false);
+            this.temperMode = input.getBooleanOr("temper_mode", false);
         }
     }
 
@@ -481,6 +687,7 @@ public final class ForgingBlockEntities {
                     case SmithingAnvilMenu.IDX_ALLOY_ORDINAL -> getWorkpieceAlloyClass().ordinal();
                     case SmithingAnvilMenu.IDX_QUALITY_ORDINAL -> currentQuality().ordinal();
                     case SmithingAnvilMenu.IDX_HAS_HAMMER -> items.get(2).is(EarthForging.FORGING_HAMMER.get()) ? 1 : 0;
+                    case SmithingAnvilMenu.IDX_STATUS_CODE -> computeStatusCode();
                     default -> 0;
                 };
             }
@@ -538,6 +745,51 @@ public final class ForgingBlockEntities {
         public AnvilMinigameEngine.FinishQuality currentQuality() {
             if (getDisplayWorkpiece().isEmpty()) return AnvilMinigameEngine.FinishQuality.NOT_READY;
             return AnvilMinigameEngine.evaluateFinish(sessionState());
+        }
+
+        public int computeStatusCode() {
+            ItemStack wp = items.get(0);
+            if (wp.isEmpty()) return SmithingAnvilMenu.STATUS_NO_WORKPIECE;
+            ForgingState fs = wp.get(EarthCoreComponents.FORGING_STATE.get());
+            if (fs == null) fs = ForgeHearthBlockEntity.initialStateFor(wp);
+            AnvilMinigameEngine.ForgePlan plan = AnvilMinigameEngine.ForgePlan.byOrdinal(planOrdinal);
+            ItemStack add = items.get(1);
+            switch (plan) {
+                case FOLD_ALLOY -> {
+                    if (!wp.is(EarthForging.ALLOY_BILLET.get()) && !wp.is(EarthForging.DAMASCUS_BILLET.get())) {
+                        return SmithingAnvilMenu.STATUS_NEED_BILLET;
+                    }
+                    if (add.isEmpty()) return SmithingAnvilMenu.STATUS_NEED_ADDITIVE;
+                    String addId = BuiltInRegistries.ITEM.getKey(add.getItem()).toString();
+                    if (!add.is(EarthForging.FLUX_POWDER.get()) && !ForgingMetallurgy.isCrucibleIngredient(addId)) {
+                        return SmithingAnvilMenu.STATUS_NEED_ADDITIVE;
+                    }
+                }
+                case FORGE_LONGSWORD, FORGE_WAR_PICK -> {
+                    if (!wp.is(EarthForging.ALLOY_BILLET.get()) && !wp.is(EarthForging.DAMASCUS_BILLET.get())) {
+                        return SmithingAnvilMenu.STATUS_NEED_BILLET;
+                    }
+                }
+                case REFORGE_WEAPON -> {
+                    if (!wp.isDamageableItem()) return SmithingAnvilMenu.STATUS_NEED_WEAPON;
+                }
+                case RIVET_POMMEL -> {
+                    if (!wp.isDamageableItem() || !add.is(EarthForging.MASTERWORK_POMMEL.get())) {
+                        return SmithingAnvilMenu.STATUS_NEED_POMMEL;
+                    }
+                    if (!fs.quenched()) return SmithingAnvilMenu.STATUS_NEED_QUENCH;
+                }
+            }
+            ForgingMetallurgy.AlloyClass cls = ForgingMetallurgy.classify(fs);
+            if (plan.requiresHot() && fs.temperatureK() < cls.minForgeTempK()) {
+                return SmithingAnvilMenu.STATUS_TOO_COLD;
+            }
+            AnvilMinigameEngine.FinishQuality q = currentQuality();
+            if (q == AnvilMinigameEngine.FinishQuality.PERFECT) return SmithingAnvilMenu.STATUS_READY_PERFECT;
+            if (q == AnvilMinigameEngine.FinishQuality.GOOD || q == AnvilMinigameEngine.FinishQuality.ROUGH) {
+                return SmithingAnvilMenu.STATUS_READY_GOOD;
+            }
+            return SmithingAnvilMenu.STATUS_WORKING;
         }
 
         public void selectPlan(AnvilMinigameEngine.ForgePlan plan) {

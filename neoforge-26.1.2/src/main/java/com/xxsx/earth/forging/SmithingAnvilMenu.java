@@ -14,14 +14,13 @@ import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Interactive Smithing Anvil container menu (176x222 Vanilla Mojang stone layout).
+ * Server-authoritative container menu for the interactive Smithing Anvil Minigame (v0.9.0).
  *
- * <p>Synced via 11-integer {@link ContainerData} and standard {@link #clickMenuButton(Player, int)}
- * so zero custom network payload boilerplate is required.</p>
+ * <p>Uses vanilla {@link ContainerData} (12 synced ints including live status code) and standard
+ * {@link #clickMenuButton(Player, int)} so zero custom network payload boilerplate is required.</p>
  */
 public final class SmithingAnvilMenu extends AbstractContainerMenu {
-
-    public static final int DATA_COUNT = 11;
+    public static final int DATA_COUNT = 12;
     public static final int IDX_PLAN = 0;
     public static final int IDX_CURSOR = 1;
     public static final int IDX_LAST_MOVE_0 = 2;
@@ -33,6 +32,19 @@ public final class SmithingAnvilMenu extends AbstractContainerMenu {
     public static final int IDX_ALLOY_ORDINAL = 8;
     public static final int IDX_QUALITY_ORDINAL = 9;
     public static final int IDX_HAS_HAMMER = 10;
+    public static final int IDX_STATUS_CODE = 11;
+
+    public static final int STATUS_NO_WORKPIECE = 0;
+    public static final int STATUS_NO_HAMMER = 1;
+    public static final int STATUS_TOO_COLD = 2;
+    public static final int STATUS_NEED_BILLET = 3;
+    public static final int STATUS_NEED_ADDITIVE = 4;
+    public static final int STATUS_NEED_WEAPON = 5;
+    public static final int STATUS_NEED_POMMEL = 6;
+    public static final int STATUS_NEED_QUENCH = 7;
+    public static final int STATUS_READY_PERFECT = 8;
+    public static final int STATUS_READY_GOOD = 9;
+    public static final int STATUS_WORKING = 10;
 
     public static final int BTN_ACTION_BASE = 0;   // 0..5 = HammerAction.values()
     public static final int BTN_PLAN_BASE = 10;    // 10..14 = ForgePlan.values()
@@ -63,9 +75,10 @@ public final class SmithingAnvilMenu extends AbstractContainerMenu {
         this.addDataSlots(this.data);
 
         // Slot 0: Primary Workpiece (Billet / Weapon / Blank)
-        this.addSlot(new Slot(this.container, 0, 15, 22) {
+        this.addSlot(new Slot(this.container, 0, 15, 33) {
             @Override
             public int getMaxStackSize() { return 1; }
+
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return ForgingWorldRuntime.isHeatableItem(stack);
@@ -73,7 +86,7 @@ public final class SmithingAnvilMenu extends AbstractContainerMenu {
         });
 
         // Slot 1: Additive / Flux Powder / Alloy Ingredient / Masterwork Pommel
-        this.addSlot(new Slot(this.container, 1, 15, 44) {
+        this.addSlot(new Slot(this.container, 1, 15, 54) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 if (stack.is(EarthForging.FLUX_POWDER.get()) || stack.is(EarthForging.MASTERWORK_POMMEL.get())) {
@@ -85,38 +98,32 @@ public final class SmithingAnvilMenu extends AbstractContainerMenu {
         });
 
         // Slot 2: Optional Forging Hammer (also auto-detects hammer in player inventory)
-        this.addSlot(new Slot(this.container, 2, 145, 22) {
+        this.addSlot(new Slot(this.container, 2, 145, 33) {
             @Override
             public int getMaxStackSize() { return 1; }
+
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return stack.is(EarthForging.FORGING_HAMMER.get());
             }
         });
 
-        // Player Inventory (3x9) at y=140
+        // Player Inventory (3x9) at y=154
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                this.addSlot(new Slot(playerInv, col + row * 9 + 9, 8 + col * 18, 140 + row * 18));
+                this.addSlot(new Slot(playerInv, col + row * 9 + 9, 8 + col * 18, 154 + row * 18));
             }
         }
-        // Player Hotbar (1x9) at y=198
+        // Player Hotbar (1x9) at y=212
         for (int col = 0; col < 9; col++) {
-            this.addSlot(new Slot(playerInv, col, 8 + col * 18, 198));
+            this.addSlot(new Slot(playerInv, col, 8 + col * 18, 212));
         }
     }
 
-    public ContainerData data() {
-        return data;
-    }
-
-    public ItemStack getWorkpiece() {
-        return container.getItem(0);
-    }
-
-    public ItemStack getAdditive() {
-        return container.getItem(1);
-    }
+    public ContainerData data() { return data; }
+    public ItemStack getWorkpiece() { return container.getItem(0); }
+    public ItemStack getAdditive() { return container.getItem(1); }
+    public ItemStack getHammerSlot() { return container.getItem(2); }
 
     public AnvilMinigameEngine.ForgePlan activePlan() {
         return AnvilMinigameEngine.ForgePlan.byOrdinal(data.get(IDX_PLAN));
@@ -129,6 +136,7 @@ public final class SmithingAnvilMenu extends AbstractContainerMenu {
     public int strikeCount() { return data.get(IDX_STRIKE_COUNT); }
     public int tempK() { return data.get(IDX_TEMP_K); }
     public int stress() { return data.get(IDX_STRESS); }
+    public int statusCode() { return data.get(IDX_STATUS_CODE); }
 
     public ForgingMetallurgy.AlloyClass alloyClass() {
         ForgingMetallurgy.AlloyClass[] vals = ForgingMetallurgy.AlloyClass.values();

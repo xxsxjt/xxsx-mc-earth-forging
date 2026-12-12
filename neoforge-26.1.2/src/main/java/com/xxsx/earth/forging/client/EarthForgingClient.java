@@ -43,6 +43,7 @@ public final class EarthForgingClient {
     }
 
     private static void registerMenuScreens(RegisterMenuScreensEvent event) {
+        event.register(EarthForging.FORGE_HEARTH_MENU.get(), ForgeHearthScreen::new);
         event.register(EarthForging.SMITHING_ANVIL_MENU.get(), SmithingAnvilScreen::new);
     }
 
@@ -172,6 +173,20 @@ public final class EarthForgingClient {
                 lines.add(Component.translatable("tooltip.earth_forging.brittle_warning",
                         Math.round(profile.brittleChipChance() * 100.0F)).withStyle(ChatFormatting.RED));
             }
+        }
+
+        // Dynamic Next-Step Guidance Line so players always know the exact next workshop action!
+        ForgingMetallurgy.NextStep step = ForgingMetallurgy.evaluateNextStep(fs, showCombatMetrics);
+        String bestQuench = ForgingMetallurgy.recommendedQuenchMedium(cls);
+        ChatFormatting stepColor = step == ForgingMetallurgy.NextStep.MASTERWORK_DONE
+                ? ChatFormatting.GREEN : ChatFormatting.YELLOW;
+        if (step == ForgingMetallurgy.NextStep.QUENCH_NOW) {
+            lines.add(Component.translatable(step.translationKey(),
+                    Component.translatable("tooltip.earth_forging.medium." + bestQuench)).withStyle(ChatFormatting.AQUA));
+        } else if (step == ForgingMetallurgy.NextStep.HEAT_BILLET) {
+            lines.add(Component.translatable(step.translationKey(), cls.minForgeTempK(), cls.sweetMinK()).withStyle(stepColor));
+        } else {
+            lines.add(Component.translatable(step.translationKey()).withStyle(stepColor));
         }
     }
 

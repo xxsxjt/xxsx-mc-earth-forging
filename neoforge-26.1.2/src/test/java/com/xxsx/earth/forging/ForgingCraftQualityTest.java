@@ -200,4 +200,41 @@ class ForgingCraftQualityTest {
         assertEquals(256, guiImg.getWidth());
         assertEquals(256, guiImg.getHeight());
     }
+
+    @Test
+    void v090NextStepGuidanceRecommendedQuenchAndHearthGuiAssetsAreComplete() throws Exception {
+        // 1. Recommended quench medium matches Alloy x Quench resonance table
+        assertEquals("lava", ForgingMetallurgy.recommendedQuenchMedium(ForgingMetallurgy.AlloyClass.NETHERITE_METEOR));
+        assertEquals("holy_water", ForgingMetallurgy.recommendedQuenchMedium(ForgingMetallurgy.AlloyClass.GILDED_ALLOY));
+        assertEquals("spirit_spring", ForgingMetallurgy.recommendedQuenchMedium(ForgingMetallurgy.AlloyClass.SPIRIT_ALLOY));
+        assertEquals("brine", ForgingMetallurgy.recommendedQuenchMedium(ForgingMetallurgy.AlloyClass.BRONZE));
+        assertEquals("oil", ForgingMetallurgy.recommendedQuenchMedium(ForgingMetallurgy.AlloyClass.HIGH_CARBON_STEEL));
+
+        // 2. Full workpiece Next-Step progression from cold billet -> masterwork weapon
+        Map<String, Integer> steel = Map.of("fe", 988, "c", 12);
+        assertEquals(ForgingMetallurgy.NextStep.HEAT_BILLET,
+                ForgingMetallurgy.evaluateNextStep(new ForgingState(steel, 300, 0, 0, 0, false, "none", 0, false, 0, 10, 0), false));
+        assertEquals(ForgingMetallurgy.NextStep.FORGE_ON_ANVIL,
+                ForgingMetallurgy.evaluateNextStep(new ForgingState(steel, 1250, 0, 0, 0, false, "none", 0, false, 0, 10, 0), false));
+        assertEquals(ForgingMetallurgy.NextStep.REHEAT_FOR_QUENCH,
+                ForgingMetallurgy.evaluateNextStep(new ForgingState(steel, 400, 3, 4, 2, false, "none", 0, false, 0, 30, 2), true));
+        assertEquals(ForgingMetallurgy.NextStep.QUENCH_NOW,
+                ForgingMetallurgy.evaluateNextStep(new ForgingState(steel, 1180, 3, 4, 2, false, "none", 0, false, 0, 30, 2), true));
+        assertEquals(ForgingMetallurgy.NextStep.TEMPER_ON_HEARTH,
+                ForgingMetallurgy.evaluateNextStep(new ForgingState(steel, 320, 3, 4, 2, true, "oil", 0, false, 0, 50, 2), true));
+        assertEquals(ForgingMetallurgy.NextStep.GRIND_OR_POMMEL,
+                ForgingMetallurgy.evaluateNextStep(new ForgingState(steel, 310, 3, 4, 2, true, "oil", 0, true, 1, 45, 2), true));
+        assertEquals(ForgingMetallurgy.NextStep.MASTERWORK_DONE,
+                ForgingMetallurgy.evaluateNextStep(new ForgingState(steel, 310, 6, 6, 4, true, "oil", 0, true, 1, 12, 6), true));
+
+        // 3. Both Forge Hearth & Smithing Anvil GUI textures exist as 256x256 PNGs
+        Path res = Path.of("src/main/resources");
+        for (String name : List.of("forge_hearth.png", "smithing_anvil.png")) {
+            Path p = res.resolve("assets/earth_forging/textures/gui/" + name);
+            assertTrue(Files.exists(p), "Missing GUI texture: " + name);
+            BufferedImage img = ImageIO.read(p.toFile());
+            assertEquals(256, img.getWidth(), name + " width must be 256");
+            assertEquals(256, img.getHeight(), name + " height must be 256");
+        }
+    }
 }

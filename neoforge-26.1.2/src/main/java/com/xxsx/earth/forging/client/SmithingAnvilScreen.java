@@ -20,67 +20,64 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Authentic Vanilla-Mojang stone-bevel interactive Smithing Anvil GUI (176x222).
+ * Interactive TFC-inspired Smithing Anvil Minigame Screen (v0.9.0).
  *
- * <p>Displays live 0..100 forging scale, green target window, alloy-specific sweet-spot
- * temperature bar, closing technique rules, last-3-move indicator, 5 selectable plans,
- * and 6 tactile hammer techniques.</p>
+ * <p>Upgraded with:</p>
+ * <ul>
+ *   <li>Live color-coded Status Banner inside the GUI explaining every blocker (cold / no hammer / missing additive)</li>
+ *   <li>Actual Last-2-Moves History Strip right under the required Closing Rules</li>
+ *   <li>Clear directional action buttons (← left negative / right positive →)</li>
+ *   <li>Empty-slot hover tooltips for Workpiece, Additive, and Hammer slots</li>
+ * </ul>
  */
 public final class SmithingAnvilScreen extends AbstractContainerScreen<SmithingAnvilMenu> {
-
     private static final Identifier TEXTURE = EarthForging.id("textures/gui/smithing_anvil.png");
 
-    private Button[] planButtons;
-    private Button[] actionButtons;
+    private final Button[] planButtons = new Button[AnvilMinigameEngine.ForgePlan.values().length];
+    private final Button[] actionButtons = new Button[AnvilMinigameEngine.HammerAction.values().length];
     private Button finishButton;
 
     public SmithingAnvilScreen(SmithingAnvilMenu menu, Inventory playerInventory, Component title) {
-        super(menu, playerInventory, title, 176, 222);
-        this.inventoryLabelY = 128;
+        super(menu, playerInventory, title, 176, 236);
+        this.inventoryLabelY = 144;
     }
 
     @Override
     protected void init() {
         super.init();
         AnvilMinigameEngine.ForgePlan[] plans = AnvilMinigameEngine.ForgePlan.values();
-        this.planButtons = new Button[plans.length];
-        // 5 compact plan tabs across top-middle (x=37..137, 2 rows or 5 neat tabs)
-        int[] px = {37, 71, 105, 37, 88};
-        int[] py = {17, 17, 17, 32, 32};
-        int[] pw = {32, 32, 34, 49, 51};
+        int planX = this.leftPos + 36;
+        int planY = this.topPos + 33;
         for (int i = 0; i < plans.length; i++) {
             final int idx = i;
             AnvilMinigameEngine.ForgePlan p = plans[i];
-            Component label = Component.translatable(p.translationKey() + ".short");
-            Component tip = Component.translatable(p.translationKey() + ".tip",
-                    p.targetMin(), p.targetMax(),
-                    Component.translatable(p.secondLastRule().translationKey()),
-                    Component.translatable(p.lastRule().translationKey()));
             this.planButtons[i] = this.addRenderableWidget(
-                    Button.builder(label, btn -> sendButton(SmithingAnvilMenu.BTN_PLAN_BASE + idx))
-                            .bounds(this.leftPos + px[i], this.topPos + py[i], pw[i], 13)
-                            .tooltip(Tooltip.create(tip))
+                    Button.builder(Component.translatable(p.translationKey() + ".short"),
+                                    btn -> sendButton(SmithingAnvilMenu.BTN_PLAN_BASE + idx))
+                            .bounds(planX + i * 21, planY, 21, 14)
+                            .tooltip(Tooltip.create(Component.translatable(p.translationKey())))
                             .build()
             );
         }
 
-        // 6 Hammer Action buttons (2 rows x 3 cols: Left-shift on row 1, Right-shift on row 2)
+        // 6 Hammer Action buttons arranged 2 rows x 3 cols at y=109, 126
         AnvilMinigameEngine.HammerAction[] actions = AnvilMinigameEngine.HammerAction.values();
-        this.actionButtons = new Button[actions.length];
         for (int i = 0; i < actions.length; i++) {
             final int idx = i;
             AnvilMinigameEngine.HammerAction a = actions[i];
-            int row = i / 3;
             int col = i % 3;
-            int bx = this.leftPos + 8 + col * 39;
-            int by = this.topPos + 92 + row * 17;
+            int row = i / 3;
+            int bx = this.leftPos + 10 + col * 39;
+            int by = this.topPos + 109 + row * 17;
             String sign = a.delta() > 0 ? "+" + a.delta() : String.valueOf(a.delta());
-            Component label = Component.translatable(a.translationKey() + ".short", sign);
+            String dirLabel = a.delta() < 0
+                    ? "←" + Component.translatable(a.translationKey() + ".short", sign).getString()
+                    : Component.translatable(a.translationKey() + ".short", sign).getString() + "→";
             Component tip = Component.translatable("gui.earth_forging.action.tooltip",
                     Component.translatable(a.translationKey()), sign, a.heatLossK(),
                     Component.translatable("gui.earth_forging.zone." + a.strikeZone().id()));
             this.actionButtons[i] = this.addRenderableWidget(
-                    Button.builder(label, btn -> sendButton(SmithingAnvilMenu.BTN_ACTION_BASE + idx))
+                    Button.builder(Component.literal(dirLabel), btn -> sendButton(SmithingAnvilMenu.BTN_ACTION_BASE + idx))
                             .bounds(bx, by, 37, 15)
                             .tooltip(Tooltip.create(tip))
                             .build()
@@ -90,7 +87,7 @@ public final class SmithingAnvilScreen extends AbstractContainerScreen<SmithingA
         // Finish / Shape button on right side of action grid
         this.finishButton = this.addRenderableWidget(
                 Button.builder(Component.translatable("gui.earth_forging.finish"), btn -> sendButton(SmithingAnvilMenu.BTN_FINISH))
-                        .bounds(this.leftPos + 127, this.topPos + 92, 41, 32)
+                        .bounds(this.leftPos + 127, this.topPos + 109, 41, 32)
                         .tooltip(Tooltip.create(Component.translatable("gui.earth_forging.finish.tip")))
                         .build()
         );
@@ -102,20 +99,37 @@ public final class SmithingAnvilScreen extends AbstractContainerScreen<SmithingA
         }
     }
 
+    private int resolveClientStatusCode() {
+        ItemStack wp = this.menu.getWorkpiece();
+        if (wp.isEmpty()) return SmithingAnvilMenu.STATUS_NO_WORKPIECE;
+        boolean hasHammer = this.menu.hasHammerAvailable(this.minecraft != null ? this.minecraft.player : null);
+        if (!hasHammer) return SmithingAnvilMenu.STATUS_NO_HAMMER;
+        return this.menu.statusCode();
+    }
+
     @Override
     protected void containerTick() {
         super.containerTick();
-        ItemStack wp = this.menu.getWorkpiece();
-        boolean hasWp = !wp.isEmpty();
-        boolean hasHammer = this.menu.hasHammerAvailable(this.minecraft != null ? this.minecraft.player : null);
+        int status = resolveClientStatusCode();
         AnvilMinigameEngine.ForgePlan active = this.menu.activePlan();
         for (int i = 0; i < this.planButtons.length; i++) {
             this.planButtons[i].active = i != active.ordinal();
         }
+        boolean canStrike = status == SmithingAnvilMenu.STATUS_WORKING
+                || status == SmithingAnvilMenu.STATUS_READY_GOOD
+                || status == SmithingAnvilMenu.STATUS_READY_PERFECT;
         for (Button b : this.actionButtons) {
-            b.active = hasWp && hasHammer;
+            b.active = canStrike;
         }
-        this.finishButton.active = hasWp && this.menu.finishQuality() != AnvilMinigameEngine.FinishQuality.NOT_READY;
+        boolean ready = status == SmithingAnvilMenu.STATUS_READY_PERFECT || status == SmithingAnvilMenu.STATUS_READY_GOOD;
+        this.finishButton.active = ready;
+        if (status == SmithingAnvilMenu.STATUS_READY_PERFECT) {
+            this.finishButton.setMessage(Component.translatable("gui.earth_forging.finish_perfect"));
+        } else if (status == SmithingAnvilMenu.STATUS_READY_GOOD) {
+            this.finishButton.setMessage(Component.translatable("gui.earth_forging.finish_good"));
+        } else {
+            this.finishButton.setMessage(Component.translatable("gui.earth_forging.finish"));
+        }
     }
 
     @Override
@@ -127,18 +141,26 @@ public final class SmithingAnvilScreen extends AbstractContainerScreen<SmithingA
         int y = this.topPos;
         AnvilMinigameEngine.ForgePlan plan = this.menu.activePlan();
         ForgingMetallurgy.AlloyClass cls = this.menu.alloyClass();
+        int status = resolveClientStatusCode();
 
-        // 1. Alloy-specific Temperature Bar (x=145..161, y=44..84 vertical or horizontal strip at y=50..57)
+        // 0. Live Status Banner (x=8..168, y=17..28)
+        int bannerBg = switch (status) {
+            case SmithingAnvilMenu.STATUS_READY_PERFECT -> 0xFF8C6200;
+            case SmithingAnvilMenu.STATUS_READY_GOOD -> 0xFF2D6A35;
+            case SmithingAnvilMenu.STATUS_WORKING, SmithingAnvilMenu.STATUS_NO_WORKPIECE -> 0xFF37474F;
+            default -> 0xFF8C2D19;
+        };
+        g.fill(x + 8, y + 17, x + 168, y + 28, bannerBg);
+
+        // 1. Alloy-specific Temperature Bar (x=37..139, y=51..58)
         int tempBarX = x + 37;
-        int tempBarY = y + 48;
+        int tempBarY = y + 51;
         int tempBarW = 102;
         int tempBarH = 7;
         g.fill(tempBarX, tempBarY, tempBarX + tempBarW, tempBarY + tempBarH, 0xFF2B2B2B);
-        // Sweet-spot band in golden-green
         int sweetX0 = tempBarX + mapRange(cls.sweetMinK(), 293, 1750, tempBarW);
         int sweetX1 = tempBarX + mapRange(cls.sweetMaxK(), 293, 1750, tempBarW);
         g.fill(sweetX0, tempBarY + 1, Math.max(sweetX0 + 2, sweetX1), tempBarY + tempBarH - 1, 0xFF4C8C38);
-        // Live temperature fill
         int tempK = this.menu.tempK();
         int fillW = mapRange(tempK, 293, 1750, tempBarW);
         int tempColor = cls.isOverheated(tempK) ? 0xFFE84232
@@ -147,23 +169,21 @@ public final class SmithingAnvilScreen extends AbstractContainerScreen<SmithingA
             g.fill(tempBarX + 1, tempBarY + 2, tempBarX + Math.min(tempBarW - 1, fillW), tempBarY + tempBarH - 2, tempColor);
         }
 
-        // 2. Main 0..100 Forging Scale Bar (x=12..164, y=68..79)
+        // 2. Main 0..100 Forging Scale Bar (x=12..164, y=73..84)
         int barX = x + 12;
-        int barY = y + 68;
+        int barY = y + 73;
         int barW = 152;
         int barH = 11;
         g.fill(barX - 1, barY - 1, barX + barW + 1, barY + barH + 1, 0xFF373737);
         g.fill(barX, barY, barX + barW, barY + barH, 0xFF1E1E1E);
 
-        // Green target window
         int winX0 = barX + (plan.targetMin() * barW) / 100;
         int winX1 = barX + (plan.targetMax() * barW) / 100;
         g.fill(winX0, barY + 1, Math.max(winX0 + 3, winX1), barY + barH - 1, 0xFF3FA34D);
-        // Exact center tick
+
         int centerX = barX + (plan.targetCenter() * barW) / 100;
         g.fill(centerX, barY, centerX + 1, barY + barH, 0xFFD9FF8C);
 
-        // Live cursor needle
         int cur = Math.max(0, Math.min(100, this.menu.cursor()));
         int curX = barX + (cur * (barW - 3)) / 100;
         AnvilMinigameEngine.FinishQuality qual = this.menu.finishQuality();
@@ -171,12 +191,15 @@ public final class SmithingAnvilScreen extends AbstractContainerScreen<SmithingA
                 : (qual == AnvilMinigameEngine.FinishQuality.GOOD ? 0xFF7CF27C : 0xFFE6533C);
         g.fill(curX, barY - 2, curX + 3, barY + barH + 2, needleColor);
 
-        // 3. Closing Rule & Last-2-Move Match Indicators (y=81..89)
-        int ruleY = y + 81;
+        // 3. Closing Rule Match Indicators (y=87..96)
+        int ruleY = y + 87;
         boolean match1 = this.menu.lastMove1() == plan.secondLastRule().ordinal();
         boolean match0 = this.menu.lastMove0() == plan.lastRule().ordinal();
         g.fill(x + 12, ruleY, x + 86, ruleY + 9, match1 ? 0xFF2D6A35 : 0xFF3B3B3B);
         g.fill(x + 90, ruleY, x + 164, ruleY + 9, match0 ? 0xFF2D6A35 : 0xFF3B3B3B);
+
+        // 4. Actual Last-2-Moves History Strip (y=98..106)
+        g.fill(x + 12, y + 97, x + 164, y + 107, 0xFF262626);
     }
 
     @Override
@@ -187,31 +210,78 @@ public final class SmithingAnvilScreen extends AbstractContainerScreen<SmithingA
         ForgingMetallurgy.AlloyClass cls = this.menu.alloyClass();
         ItemStack wp = this.menu.getWorkpiece();
 
-        // Compact alloy + temp readout
+        // Live Status Banner text (y=19)
+        Component bannerText = statusBannerText(resolveClientStatusCode(), cls);
+        String clippedBanner = this.font.plainSubstrByWidth(bannerText.getString(), 154);
+        g.text(this.font, clippedBanner, 11, 19, 0xFFFFFFFF, false);
+
+        // Alloy & Temperature readout
         String tempStr = this.menu.tempK() + "K";
         Component alloyComp = wp.isEmpty()
                 ? Component.translatable("gui.earth_forging.empty_anvil")
                 : Component.translatable(cls.translationKey());
-        g.text(this.font, alloyComp, 37, 57, 0xFF3F3F3F, false);
-        g.text(this.font, tempStr, 141, 48, cls.isSweetSpot(this.menu.tempK()) ? 0xFF9C5B00 : 0xFF404040, false);
+        g.text(this.font, this.font.plainSubstrByWidth(alloyComp.getString(), 102), 37, 61, 0xFF3F3F3F, false);
+        g.text(this.font, tempStr, 142, 51, cls.isSweetSpot(this.menu.tempK()) ? 0xFF9C5B00 : 0xFF404040, false);
 
-        // Closing rule badges inside the two boxes at y=81
+        // Closing Rule badges (y=88)
+        boolean match1 = this.menu.lastMove1() == plan.secondLastRule().ordinal();
+        boolean match0 = this.menu.lastMove0() == plan.lastRule().ordinal();
         Component r1 = Component.translatable("gui.earth_forging.rule_prev",
-                Component.translatable(plan.secondLastRule().translationKey() + ".short", ""));
+                Component.translatable(plan.secondLastRule().translationKey() + ".short", "")
+                        .getString() + (match1 ? "✓" : ""));
         Component r0 = Component.translatable("gui.earth_forging.rule_last",
-                Component.translatable(plan.lastRule().translationKey() + ".short", ""));
-        g.text(this.font, r1, 15, 82, 0xFFFFFFFF, false);
-        g.text(this.font, r0, 93, 82, 0xFFFFFFFF, false);
+                Component.translatable(plan.lastRule().translationKey() + ".short", "")
+                        .getString() + (match0 ? "✓" : ""));
+        g.text(this.font, r1, 15, 88, 0xFFFFFFFF, false);
+        g.text(this.font, r0, 93, 88, 0xFFFFFFFF, false);
+
+        // Actual Last-2-Moves History text (y=98)
+        Component histText = formatHistoryLine(this.menu.lastMove1(), this.menu.lastMove0());
+        g.text(this.font, histText, 15, 98, 0xFFCFD8DC, false);
 
         g.text(this.font, this.playerInventoryTitle, 8, this.inventoryLabelY, 0xFF404040, false);
+    }
+
+    private static Component formatHistoryLine(int m1, int m0) {
+        if (m0 < 0) {
+            return Component.translatable("gui.earth_forging.history_none");
+        }
+        String s0 = shortActionName(m0);
+        if (m1 < 0) {
+            return Component.translatable("gui.earth_forging.history_one", s0);
+        }
+        return Component.translatable("gui.earth_forging.history_two", shortActionName(m1), s0);
+    }
+
+    private static String shortActionName(int ord) {
+        AnvilMinigameEngine.HammerAction[] vals = AnvilMinigameEngine.HammerAction.values();
+        if (ord < 0 || ord >= vals.length) return "--";
+        return Component.translatable(vals[ord].translationKey() + ".short", "").getString().trim();
+    }
+
+    private static Component statusBannerText(int code, ForgingMetallurgy.AlloyClass cls) {
+        return switch (code) {
+            case SmithingAnvilMenu.STATUS_NO_WORKPIECE -> Component.translatable("gui.earth_forging.status.no_workpiece");
+            case SmithingAnvilMenu.STATUS_NO_HAMMER -> Component.translatable("gui.earth_forging.status.no_hammer");
+            case SmithingAnvilMenu.STATUS_TOO_COLD -> Component.translatable("gui.earth_forging.status.too_cold", cls.minForgeTempK());
+            case SmithingAnvilMenu.STATUS_NEED_BILLET -> Component.translatable("gui.earth_forging.status.need_billet");
+            case SmithingAnvilMenu.STATUS_NEED_ADDITIVE -> Component.translatable("gui.earth_forging.status.need_additive");
+            case SmithingAnvilMenu.STATUS_NEED_WEAPON -> Component.translatable("gui.earth_forging.status.need_weapon");
+            case SmithingAnvilMenu.STATUS_NEED_POMMEL -> Component.translatable("gui.earth_forging.status.need_pommel");
+            case SmithingAnvilMenu.STATUS_NEED_QUENCH -> Component.translatable("gui.earth_forging.status.need_quench");
+            case SmithingAnvilMenu.STATUS_READY_PERFECT -> Component.translatable("gui.earth_forging.status.ready_perfect");
+            case SmithingAnvilMenu.STATUS_READY_GOOD -> Component.translatable("gui.earth_forging.status.ready_good");
+            default -> Component.translatable("gui.earth_forging.status.working");
+        };
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         super.extractRenderState(g, mouseX, mouseY, delta);
+
         // Hover tooltip over temperature bar showing exact alloy sweet spot & formula
         int tbX = this.leftPos + 37;
-        int tbY = this.topPos + 48;
+        int tbY = this.topPos + 51;
         if (mouseX >= tbX && mouseX <= tbX + 102 && mouseY >= tbY && mouseY <= tbY + 14) {
             ForgingMetallurgy.AlloyClass cls = this.menu.alloyClass();
             List<Component> lines = new ArrayList<>();
@@ -226,6 +296,25 @@ public final class SmithingAnvilScreen extends AbstractContainerScreen<SmithingA
             lines.add(Component.translatable("tooltip.earth_forging.alloy_window",
                     cls.minForgeTempK(), cls.sweetMinK(), cls.sweetMaxK()).withStyle(ChatFormatting.YELLOW));
             g.setComponentTooltipForNextFrame(this.font, lines, mouseX, mouseY);
+            return;
+        }
+
+        // Empty slot hover tooltips so players know what each slot accepts
+        if (this.hoveredSlot != null && !this.hoveredSlot.hasItem()) {
+            int idx = this.hoveredSlot.index;
+            if (idx == 0) {
+                g.setComponentTooltipForNextFrame(this.font,
+                        List.of(Component.translatable("gui.earth_forging.anvil.slot_workpiece_tip").withStyle(ChatFormatting.GOLD)),
+                        mouseX, mouseY);
+            } else if (idx == 1) {
+                g.setComponentTooltipForNextFrame(this.font,
+                        List.of(Component.translatable("gui.earth_forging.anvil.slot_additive_tip").withStyle(ChatFormatting.AQUA)),
+                        mouseX, mouseY);
+            } else if (idx == 2) {
+                g.setComponentTooltipForNextFrame(this.font,
+                        List.of(Component.translatable("gui.earth_forging.anvil.slot_hammer_tip").withStyle(ChatFormatting.YELLOW)),
+                        mouseX, mouseY);
+            }
         }
     }
 

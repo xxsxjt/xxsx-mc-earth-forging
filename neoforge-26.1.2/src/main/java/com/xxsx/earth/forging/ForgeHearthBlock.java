@@ -229,7 +229,7 @@ public final class ForgeHearthBlock extends HorizontalDirectionalBlock implement
 
         // 3. Safe extraction using Smithing Tongs
         if (stack.is(EarthForging.SMITHING_TONGS.get())) {
-            if (!hbe.getDisplayWorkpiece().isEmpty() || !hbe.getSecondaryDisplayItem().isEmpty()) {
+            if (!hbe.getDisplayWorkpiece().isEmpty() || !hbe.getStoredCrucibleBackup().isEmpty()) {
                 if (level instanceof ServerLevel serverLevel) {
                     extractFromHearth(serverLevel, pos, hbe, player, true, hand, stack);
                 }
@@ -298,42 +298,19 @@ public final class ForgeHearthBlock extends HorizontalDirectionalBlock implement
             BlockHitResult hit
     ) {
         if (level.getBlockEntity(pos) instanceof ForgingBlockEntities.ForgeHearthBlockEntity hbe) {
-            boolean hasItem = !hbe.getDisplayWorkpiece().isEmpty() || !hbe.getSecondaryDisplayItem().isEmpty();
-            if (hasItem && !player.isShiftKeyDown()) {
+            boolean hasItem = !hbe.getDisplayWorkpiece().isEmpty() || !hbe.getStoredCrucibleBackup().isEmpty();
+            // Consistent with Smithing Anvil: Sneak + Empty-Hand quick-extracts; normal Empty-Hand opens the Forge Hearth GUI!
+            if (player.isShiftKeyDown() && hasItem) {
                 if (level instanceof ServerLevel serverLevel) {
                     boolean offhandTongs = player.getOffhandItem().is(EarthForging.SMITHING_TONGS.get());
                     extractFromHearth(serverLevel, pos, hbe, player, offhandTongs, InteractionHand.OFF_HAND, player.getOffhandItem());
                 }
                 return InteractionResult.SUCCESS;
             }
-        }
-
-        int current = state.getValue(HEAT_LEVEL);
-        if (current <= 0) {
-            if (player instanceof ServerPlayer sp) {
-                sp.sendSystemMessage(Component.translatable("msg.earth_forging.hearth.unlit")
-                        .withStyle(ChatFormatting.GRAY), true);
+            if (level instanceof ServerLevel && player instanceof ServerPlayer sp) {
+                sp.openMenu(hbe, pos);
             }
             return InteractionResult.SUCCESS;
-        }
-        if (level instanceof ServerLevel && player instanceof ServerPlayer sp) {
-            int hearthK = ForgingDisciplineMath.hearthTemperatureK(current);
-            if (level.getBlockEntity(pos) instanceof ForgingBlockEntities.ForgeHearthBlockEntity hbe) {
-                int fuelSec = hbe.getFuelSeconds();
-                if (hbe.hasCrucibleLoaded() && !hbe.getSecondaryDisplayItem().isEmpty()) {
-                    sp.sendSystemMessage(Component.translatable("msg.earth_forging.hearth.status_smelting",
-                            current, hearthK, fuelSec, hbe.getSmeltPercent()).withStyle(ChatFormatting.GOLD), true);
-                } else if (!hbe.getDisplayWorkpiece().isEmpty() && !hbe.hasCrucibleLoaded()) {
-                    int wpK = hbe.getWorkpieceTempK();
-                    boolean sweet = wpK >= 1120 && wpK <= 1420;
-                    sp.sendSystemMessage(Component.translatable(
-                            sweet ? "msg.earth_forging.hearth.status_workpiece_sweet" : "msg.earth_forging.hearth.status_workpiece",
-                            current, hearthK, fuelSec, wpK).withStyle(sweet ? ChatFormatting.GOLD : ChatFormatting.YELLOW), true);
-                } else {
-                    sp.sendSystemMessage(Component.translatable("msg.earth_forging.hearth.status_idle",
-                            current, hearthK, fuelSec).withStyle(ChatFormatting.GOLD), true);
-                }
-            }
         }
         return InteractionResult.SUCCESS;
     }
@@ -351,15 +328,15 @@ public final class ForgeHearthBlock extends HorizontalDirectionalBlock implement
         if (!hbe.getDisplayWorkpiece().isEmpty()) {
             extracted = hbe.getDisplayWorkpiece().copy();
             hbe.setItem(0, ItemStack.EMPTY);
-            hbe.clearCrucibleCharges();
-            // Auto-promote reusable Crucible Pot from slot 1 back to slot 0 so it stays seated & ready for the next ingot
-            ItemStack secondary = hbe.getSecondaryDisplayItem();
+            hbe.stopSmeltIfEmpty();
+            // Auto-promote reusable Crucible Pot from slot 1 back to slot 0 so it stays seated & ready for the next melt
+            ItemStack secondary = hbe.getStoredCrucibleBackup();
             if (secondary.is(EarthForging.CRUCIBLE_POT.get())) {
                 hbe.setItem(0, secondary.copyWithCount(1));
                 hbe.setItem(1, ItemStack.EMPTY);
             }
         } else {
-            extracted = hbe.getSecondaryDisplayItem().copy();
+            extracted = hbe.getStoredCrucibleBackup().copy();
             hbe.setItem(1, ItemStack.EMPTY);
         }
         if (extracted.isEmpty()) return;
