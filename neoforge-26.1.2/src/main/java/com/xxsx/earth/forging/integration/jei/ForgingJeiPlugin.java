@@ -15,8 +15,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * Optional JEI plugin for Earth: Forging.
- * Exposes the full 8-step physical forging loop + tool/station info pages without breaking non-JEI play.
+ * Optional JEI plugin for Earth: Forging v0.8.1.
+ * Exposes the full multi-element crucible metallurgy + interactive Smithing Anvil minigame loop.
  */
 @JeiPlugin
 public final class ForgingJeiPlugin implements IModPlugin {
@@ -39,7 +39,15 @@ public final class ForgingJeiPlugin implements IModPlugin {
         List<ForgingStepRecipe> steps = List.of(
                 new ForgingStepRecipe(
                         "crucible_smelting",
-                        List.of(new ItemStack(Items.IRON_INGOT), new ItemStack(Items.RAW_IRON)),
+                        List.of(
+                                new ItemStack(Items.IRON_INGOT),
+                                new ItemStack(Items.COAL),
+                                new ItemStack(Items.COPPER_INGOT),
+                                new ItemStack(Items.GOLD_INGOT),
+                                new ItemStack(Items.NETHERITE_SCRAP),
+                                new ItemStack(Items.AMETHYST_SHARD),
+                                new ItemStack(Items.QUARTZ)
+                        ),
                         List.of(new ItemStack(EarthForging.CRUCIBLE_POT.get())),
                         new ItemStack(EarthForging.FORGE_HEARTH_ITEM.get()),
                         new ItemStack(EarthForging.ALLOY_BILLET.get()),
@@ -57,8 +65,15 @@ public final class ForgingJeiPlugin implements IModPlugin {
                 ),
                 new ForgingStepRecipe(
                         "damascus_folding",
-                        List.of(new ItemStack(EarthForging.ALLOY_BILLET.get())),
-                        List.of(new ItemStack(EarthForging.FLUX_POWDER.get()), new ItemStack(EarthForging.FORGING_HAMMER.get())),
+                        List.of(new ItemStack(EarthForging.ALLOY_BILLET.get()), new ItemStack(EarthForging.DAMASCUS_BILLET.get())),
+                        List.of(
+                                new ItemStack(EarthForging.FLUX_POWDER.get()),
+                                new ItemStack(Items.COAL),
+                                new ItemStack(Items.GOLD_INGOT),
+                                new ItemStack(Items.COPPER_INGOT),
+                                new ItemStack(Items.NETHERITE_SCRAP),
+                                new ItemStack(Items.AMETHYST_SHARD)
+                        ),
                         new ItemStack(EarthForging.SMITHING_ANVIL_STATION_ITEM.get()),
                         new ItemStack(EarthForging.DAMASCUS_BILLET.get()),
                         "jei.earth_forging.step.damascus_fold.title",
@@ -66,7 +81,7 @@ public final class ForgingJeiPlugin implements IModPlugin {
                 ),
                 new ForgingStepRecipe(
                         "damascus_longsword",
-                        List.of(new ItemStack(EarthForging.DAMASCUS_BILLET.get())),
+                        List.of(new ItemStack(EarthForging.ALLOY_BILLET.get()), new ItemStack(EarthForging.DAMASCUS_BILLET.get())),
                         List.of(new ItemStack(EarthForging.FORGING_HAMMER.get())),
                         new ItemStack(EarthForging.SMITHING_ANVIL_STATION_ITEM.get()),
                         new ItemStack(EarthForging.DAMASCUS_LONGSWORD.get()),
@@ -75,7 +90,7 @@ public final class ForgingJeiPlugin implements IModPlugin {
                 ),
                 new ForgingStepRecipe(
                         "damascus_war_pick",
-                        List.of(new ItemStack(EarthForging.DAMASCUS_BILLET.get())),
+                        List.of(new ItemStack(EarthForging.ALLOY_BILLET.get()), new ItemStack(EarthForging.DAMASCUS_BILLET.get())),
                         List.of(new ItemStack(EarthForging.FORGING_HAMMER.get())),
                         new ItemStack(EarthForging.SMITHING_ANVIL_STATION_ITEM.get()),
                         new ItemStack(EarthForging.DAMASCUS_WAR_PICK.get()),

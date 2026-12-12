@@ -344,15 +344,12 @@ public final class WorkshopBlocks {
                 return InteractionResult.SUCCESS;
             }
 
-            // 5. Forging Hammer: Normal click opens interactive TFC-style Smithing Anvil GUI; Sneak+Hammer performs quick in-world strike
+            // 5. Forging Hammer always opens the interactive Smithing Anvil GUI (pick plan & execute 6 hammer techniques)
             if (stack.is(EarthForging.FORGING_HAMMER.get())) {
-                if (!player.isShiftKeyDown()) {
-                    if (player instanceof ServerPlayer sp) {
-                        sp.openMenu(abe, pos);
-                    }
-                    return InteractionResult.SUCCESS;
+                if (player instanceof ServerPlayer sp) {
+                    sp.openMenu(abe, pos);
                 }
-                return handleHammerStrike(sl, pos, abe, workpiece, player, hand, stack, hit);
+                return InteractionResult.SUCCESS;
             }
 
             return InteractionResult.TRY_WITH_EMPTY_HAND;
@@ -373,175 +370,6 @@ public final class WorkshopBlocks {
             if (player instanceof ServerPlayer sp) {
                 sp.openMenu(abe, pos);
             }
-            return InteractionResult.SUCCESS;
-        }
-
-        private static InteractionResult handleHammerStrike(
-                ServerLevel sl,
-                BlockPos pos,
-                ForgingBlockEntities.SmithingAnvilStationBlockEntity abe,
-                ItemStack workpiece,
-                Player player,
-                InteractionHand hand,
-                ItemStack hammer,
-                BlockHitResult hit
-        ) {
-            ForgingState fs = workpiece.get(EarthCoreComponents.FORGING_STATE.get());
-            if (fs == null) {
-                fs = ForgingBlockEntities.ForgeHearthBlockEntity.initialStateFor(workpiece);
-            }
-
-            // Case A: Riveting mounted Counterweight Pommel (2 strikes, quenched blade)
-            if (abe.hasPommelOverlay()
-                    && workpiece.isDamageableItem()) {
-                if (!fs.quenched()) {
-                    player.sendOverlayMessage(Component.translatable("message.earth_forging.anvil_pommel_need_quench"));
-                    return InteractionResult.CONSUME;
-                }
-                damageTool(player, hand, hammer);
-                int nextHit = abe.hammerHits() + 1;
-                int target = ForgingDisciplineMath.ANVIL_POMMEL_HITS_REQUIRED;
-                playFx(sl, pos, SoundEvents.ANVIL_USE, ParticleTypes.CRIT, 0.95F + nextHit * 0.12F);
-                if (nextHit >= target) {
-                    ForgingState balanced = new ForgingState(
-                            fs.alloyPermille(),
-                            fs.temperatureK(),
-                            fs.spineStrikes() + 2,
-                            fs.edgeStrikes(),
-                            fs.tipStrikes(),
-                            fs.quenched(),
-                            fs.quenchMedium(),
-                            fs.quenchSpiritPpm(),
-                            fs.tempered(),
-                            fs.temperCycles(),
-                            Math.max(0, fs.structuralStress() - 120),
-                            fs.foldingCount()
-                    );
-                    workpiece.set(EarthCoreComponents.FORGING_STATE.get(), balanced);
-                    abe.setItem(1, ItemStack.EMPTY);
-                    abe.setItem(0, workpiece);
-                    abe.clearProgress();
-                    player.sendOverlayMessage(Component.translatable("message.earth_forging.anvil_pommel_balanced"));
-                } else {
-                    abe.setProgress(nextHit, target, false);
-                    player.sendOverlayMessage(Component.translatable("message.earth_forging.anvil_pommel_progress", nextHit, target));
-                }
-                return InteractionResult.SUCCESS;
-            }
-
-            // Case B: Folding Fluxed Alloy Billet -> Damascus Billet (4 hot strikes >= 1050 K)
-            if (workpiece.is(EarthForging.ALLOY_BILLET.get()) && abe.hasFluxOverlay()) {
-                if (!canHotForge(fs)) {
-                    sl.playSound(null, pos, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 0.5F, 1.5F);
-                    player.sendOverlayMessage(Component.translatable("message.earth_forging.anvil_too_cold", HOT_FORGE_MIN_TEMP_K));
-                    return InteractionResult.CONSUME;
-                }
-                damageTool(player, hand, hammer);
-                boolean sweetSpot = fs.temperatureK() >= 1120 && fs.temperatureK() <= 1420;
-                int nextHit = abe.hammerHits() + (sweetSpot ? 2 : 1);
-                int target = ForgingDisciplineMath.ANVIL_FOLD_HITS_REQUIRED;
-                if (sweetSpot) {
-                    sl.playSound(null, pos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.45F, 1.45F);
-                    sl.sendParticles(ParticleTypes.FLAME, pos.getX() + 0.5D, pos.getY() + 1.05D, pos.getZ() + 0.5D, 12, 0.22D, 0.12D, 0.22D, 0.06D);
-                    player.sendOverlayMessage(Component.translatable("message.earth_forging.anvil_sweet_spot", fs.temperatureK()));
-                }
-                int cooledTemp = Math.max(293, fs.temperatureK() - ForgingDisciplineMath.ANVIL_TEMP_LOSS_PER_HIT_K);
-                playFx(sl, pos, SoundEvents.ANVIL_USE, ParticleTypes.LAVA, 0.9F + nextHit * 0.08F);
-                if (nextHit >= target) {
-                    ItemStack damascus = new ItemStack(EarthForging.DAMASCUS_BILLET.get(), 1);
-                    Map<String, Integer> alloy = !fs.alloyPermille().isEmpty() ? fs.alloyPermille() : Map.of("fe", 982, "c", 18);
-                    damascus.set(EarthCoreComponents.FORGING_STATE.get(), new ForgingState(
-                            alloy,
-                            cooledTemp,
-                            fs.spineStrikes() + 2,
-                            fs.edgeStrikes() + 2,
-                            fs.tipStrikes() + 1,
-                            false, "none", 0, false,
-                            fs.temperCycles(),
-                            Math.min(1000, fs.structuralStress() + 80),
-                            fs.foldingCount() + 4
-                    ));
-                    abe.setItem(1, ItemStack.EMPTY);
-                    abe.setItem(0, damascus);
-                    abe.clearProgress();
-                    player.sendOverlayMessage(Component.translatable("message.earth_forging.anvil_damascus_folded"));
-                } else {
-                    workpiece.set(EarthCoreComponents.FORGING_STATE.get(), withTemp(fs, cooledTemp));
-                    abe.setProgress(nextHit, target, false);
-                    player.sendOverlayMessage(Component.translatable(
-                            sweetSpot ? "message.earth_forging.anvil_fold_progress_sweet" : "message.earth_forging.anvil_fold_progress",
-                            nextHit, target, cooledTemp));
-                }
-                return InteractionResult.SUCCESS;
-            }
-
-            // Helpful cue: striking an Alloy Billet before dusting Borax Flux Powder
-            if (workpiece.is(EarthForging.ALLOY_BILLET.get()) && !abe.hasFluxOverlay()) {
-                sl.playSound(null, pos, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 0.45F, 1.4F);
-                player.sendOverlayMessage(Component.translatable("message.earth_forging.anvil_need_flux"));
-                return InteractionResult.CONSUME;
-            }
-
-            // Case C: Forging Hot Damascus Billet -> Damascus Longsword or (Sneak) War Pick (6 hot strikes >= 1050 K)
-            if (workpiece.is(EarthForging.DAMASCUS_BILLET.get())) {
-                if (!canHotForge(fs)) {
-                    sl.playSound(null, pos, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 0.5F, 1.5F);
-                    player.sendOverlayMessage(Component.translatable("message.earth_forging.anvil_too_cold", HOT_FORGE_MIN_TEMP_K));
-                    return InteractionResult.CONSUME;
-                }
-                damageTool(player, hand, hammer);
-                boolean warPick = abe.hammerHits() > 0 ? abe.warPickMode() : player.isShiftKeyDown();
-                boolean sweetSpot = fs.temperatureK() >= 1120 && fs.temperatureK() <= 1420;
-                int target = ForgingDisciplineMath.ANVIL_BLADE_HITS_REQUIRED;
-                int nextHit = Math.min(target, abe.hammerHits() + (sweetSpot ? 2 : 1));
-                if (sweetSpot) {
-                    sl.playSound(null, pos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.45F, 1.45F);
-                    sl.sendParticles(ParticleTypes.FLAME, pos.getX() + 0.5D, pos.getY() + 1.05D, pos.getZ() + 0.5D, 12, 0.22D, 0.12D, 0.22D, 0.06D);
-                }
-                int cooledTemp = Math.max(293, fs.temperatureK() - ForgingDisciplineMath.ANVIL_TEMP_LOSS_PER_HIT_K);
-                playFx(sl, pos, SoundEvents.ANVIL_USE, ParticleTypes.LAVA, 0.88F + nextHit * 0.07F);
-                if (nextHit >= target) {
-                    ItemStack weapon = new ItemStack(
-                            warPick ? EarthForging.DAMASCUS_WAR_PICK.get() : EarthForging.DAMASCUS_LONGSWORD.get(), 1);
-                    Map<String, Integer> alloy = !fs.alloyPermille().isEmpty() ? fs.alloyPermille() : Map.of("fe", 982, "c", 18);
-                    weapon.set(EarthCoreComponents.FORGING_STATE.get(), new ForgingState(
-                            alloy,
-                            cooledTemp,
-                            fs.spineStrikes() + 4,
-                            fs.edgeStrikes() + 6,
-                            fs.tipStrikes() + 3,
-                            false, "none", 0, false,
-                            fs.temperCycles(),
-                            Math.min(1000, fs.structuralStress() + 140),
-                            Math.max(4, fs.foldingCount() + 2)
-                    ));
-                    abe.setItem(0, weapon);
-                    abe.clearProgress();
-                    player.sendOverlayMessage(Component.translatable(
-                            warPick ? "message.earth_forging.anvil_forged_war_pick" : "message.earth_forging.anvil_forged_longsword"));
-                } else {
-                    workpiece.set(EarthCoreComponents.FORGING_STATE.get(), withTemp(fs, cooledTemp));
-                    abe.setProgress(nextHit, target, warPick);
-                    Component shapeName = Component.translatable(warPick
-                            ? "item.earth_forging.damascus_war_pick" : "item.earth_forging.damascus_longsword");
-                    player.sendOverlayMessage(Component.translatable(
-                            sweetSpot ? "message.earth_forging.anvil_blade_progress_sweet" : "message.earth_forging.anvil_blade_progress",
-                            shapeName, nextHit, target, cooledTemp));
-                }
-                return InteractionResult.SUCCESS;
-            }
-
-            // Case D: General zone hammering of any heated blank/blade resting on the anvil
-            boolean holdingTongs = player.getOffhandItem().is(EarthForging.SMITHING_TONGS.get());
-            StrikeZone zone = player.isShiftKeyDown()
-                    ? StrikeZone.EDGE
-                    : (player.isSprinting() ? StrikeZone.TIP : StrikeZone.SPINE);
-            ForgingCraftEngine.StrikeOutcome raw = EarthCoreApi.forgingCraft().strike(fs, zone);
-            ForgingState refined = ForgingDisciplineMath.refineStrikeWithTools(fs, raw, true, holdingTongs);
-            workpiece.set(EarthCoreComponents.FORGING_STATE.get(), refined);
-            damageTool(player, hand, hammer);
-            abe.syncToClient();
-            playFx(sl, pos, SoundEvents.ANVIL_USE, raw.coldWorked() ? ParticleTypes.SMOKE : ParticleTypes.LAVA, raw.coldWorked() ? 1.4F : 1.0F);
             return InteractionResult.SUCCESS;
         }
 
@@ -584,13 +412,6 @@ public final class WorkshopBlocks {
             }
         }
 
-        private static ForgingState withTemp(ForgingState fs, int tempK) {
-            return new ForgingState(
-                    fs.alloyPermille(), tempK,
-                    fs.spineStrikes(), fs.edgeStrikes(), fs.tipStrikes(),
-                    fs.quenched(), fs.quenchMedium(), fs.quenchSpiritPpm(),
-                    fs.tempered(), fs.temperCycles(), fs.structuralStress(), fs.foldingCount());
-        }
     }
 
     public static final class GrindstoneWheelBlock extends Block implements EntityBlock {

@@ -51,7 +51,7 @@ class ForgingCraftQualityTest {
         assertFalse(hearth.contains("msg.earth_forging.hearth.bellows"), "Shift+Empty-Hand free heat exploit must stay removed");
 
         String anvil = Files.readString(Path.of("src/main/java/com/xxsx/earth/forging/WorkshopBlocks.java"));
-        assertTrue(anvil.contains("anvil_blade_progress_sweet"), "Blade forging Case C must honor 1120-1420 K sweet-spot 2x bonus");
+        assertFalse(anvil.contains("handleHammerStrike"), "Legacy stand=sword/sneak=pickaxe anvil bypass must stay removed");
         assertTrue(ber.contains("secondaryIsCrucible"), "Renderer must ground secondary crucible cleanly on the hearth grate");
         assertTrue(hearth.contains("hbe.setItem(0, secondary.copyWithCount(1))"), "Extracting alloy billet must auto-promote reusable crucible to slot 0");
     }
@@ -180,5 +180,24 @@ class ForgingCraftQualityTest {
         assertEquals(0, hotHit.stressAdded());
         assertTrue(coldHit.coldWorked());
         assertEquals(16, coldHit.stressAdded());
+    }
+
+    @Test
+    void zeroStaleLegacyStandSwordSneakPickTextsRemainInLangOrCode() throws Exception {
+        Path res = Path.of("src/main/resources");
+        String zh = Files.readString(res.resolve("assets/earth_forging/lang/zh_cn.json"));
+        String en = Files.readString(res.resolve("assets/earth_forging/lang/en_us.json"));
+        assertFalse(zh.contains("站立="), "Stale legacy stand=sword tooltip must not remain in zh_cn.json");
+        assertFalse(zh.contains("潜行=大马士革战镐"), "Stale legacy sneak=pick tooltip must not remain in zh_cn.json");
+        assertFalse(zh.contains("潜行=战镐"), "Stale legacy sneak=pick tooltip must not remain in zh_cn.json");
+        assertFalse(zh.contains("站立锤击6次"), "Stale legacy JEI step must not remain in zh_cn.json");
+        assertFalse(zh.contains("潜行锤击6次"), "Stale legacy JEI step must not remain in zh_cn.json");
+        assertFalse(en.toLowerCase().contains("sneak=war pick"), "Stale legacy sneak=war pick tooltip must not remain in en_us.json");
+        assertFalse(en.toLowerCase().contains("stand=longsword"), "Stale legacy stand=longsword tooltip must not remain in en_us.json");
+        Path guiPng = res.resolve("assets/earth_forging/textures/gui/smithing_anvil.png");
+        assertTrue(Files.exists(guiPng));
+        BufferedImage guiImg = ImageIO.read(guiPng.toFile());
+        assertEquals(256, guiImg.getWidth());
+        assertEquals(256, guiImg.getHeight());
     }
 }
