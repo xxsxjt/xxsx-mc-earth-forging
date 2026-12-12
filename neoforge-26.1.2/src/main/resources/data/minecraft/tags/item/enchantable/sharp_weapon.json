@@ -1,6 +1,9 @@
 {
   "replace": false,
   "values": [
-    "earth_forging:damascus_longsword"
+    "earth_forging:damascus_longsword",
+    "earth_forging:forged_battleaxe",
+    "earth_forging:forged_dagger",
+    "earth_forging:forged_spear"
   ]
 }

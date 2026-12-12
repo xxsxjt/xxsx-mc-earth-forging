@@ -85,10 +85,15 @@ public final class EarthForgingClient {
             lines.add(Component.translatable("tooltip.earth_forging.damascus_longsword").withStyle(ChatFormatting.AQUA));
         } else if (stack.is(EarthForging.DAMASCUS_WAR_PICK.get())) {
             lines.add(Component.translatable("tooltip.earth_forging.damascus_war_pick").withStyle(ChatFormatting.AQUA));
+        } else if (stack.is(EarthForging.FORGED_BATTLEAXE.get())) {
+            lines.add(Component.translatable("tooltip.earth_forging.item.forged_battleaxe").withStyle(ChatFormatting.AQUA));
+        } else if (stack.is(EarthForging.FORGED_DAGGER.get())) {
+            lines.add(Component.translatable("tooltip.earth_forging.item.forged_dagger").withStyle(ChatFormatting.AQUA));
+        } else if (stack.is(EarthForging.FORGED_SPEAR.get())) {
+            lines.add(Component.translatable("tooltip.earth_forging.item.forged_spear").withStyle(ChatFormatting.AQUA));
         }
 
-        boolean isForgedWeapon = stack.is(EarthForging.DAMASCUS_LONGSWORD.get())
-                || stack.is(EarthForging.DAMASCUS_WAR_PICK.get());
+        boolean isForgedWeapon = com.xxsx.earth.forging.ForgingWeaponAttributes.isForgedWeapon(stack);
         boolean isForgedBillet = stack.is(EarthForging.ALLOY_BILLET.get())
                 || stack.is(EarthForging.DAMASCUS_BILLET.get());
         ForgingState fs = stack.get(EarthCoreComponents.FORGING_STATE.get());

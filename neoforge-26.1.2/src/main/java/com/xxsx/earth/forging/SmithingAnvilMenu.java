@@ -20,7 +20,7 @@ import org.jetbrains.annotations.Nullable;
  * {@link #clickMenuButton(Player, int)} so zero custom network payload boilerplate is required.</p>
  */
 public final class SmithingAnvilMenu extends AbstractContainerMenu {
-    public static final int DATA_COUNT = 12;
+    public static final int DATA_COUNT = 13;
     public static final int IDX_PLAN = 0;
     public static final int IDX_CURSOR = 1;
     public static final int IDX_LAST_MOVE_0 = 2;
@@ -33,6 +33,7 @@ public final class SmithingAnvilMenu extends AbstractContainerMenu {
     public static final int IDX_QUALITY_ORDINAL = 9;
     public static final int IDX_HAS_HAMMER = 10;
     public static final int IDX_STATUS_CODE = 11;
+    public static final int IDX_TARGET_CENTER = 12;
 
     public static final int STATUS_NO_WORKPIECE = 0;
     public static final int STATUS_NO_HAMMER = 1;
@@ -138,6 +139,10 @@ public final class SmithingAnvilMenu extends AbstractContainerMenu {
     public int tempK() { return data.get(IDX_TEMP_K); }
     public int stress() { return data.get(IDX_STRESS); }
     public int statusCode() { return data.get(IDX_STATUS_CODE); }
+    public int targetCenter() {
+        int v = data.get(IDX_TARGET_CENTER);
+        return (v >= 20 && v <= 80) ? v : activePlan().targetCenter();
+    }
 
     public ForgingMetallurgy.AlloyClass alloyClass() {
         ForgingMetallurgy.AlloyClass[] vals = ForgingMetallurgy.AlloyClass.values();

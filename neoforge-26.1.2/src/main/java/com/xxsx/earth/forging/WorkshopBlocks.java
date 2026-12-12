@@ -145,6 +145,7 @@ public final class WorkshopBlocks {
                     if (level.getBlockEntity(adj) instanceof ForgingBlockEntities.ForgeHearthBlockEntity hbe) {
                         hbe.consumeFuelTicks(BELLOWS_FUEL_DRAIN_TICKS);
                         hbe.boostWorkpieceTemp(150);
+                        hbe.triggerBellowsSurge(140);
                     }
                     playFx(level, adj, SoundEvents.BREEZE_IDLE_AIR, ParticleTypes.FLAME, 0.92F + next * 0.08F);
                     if (level instanceof ServerLevel sl) {
@@ -184,6 +185,7 @@ public final class WorkshopBlocks {
                     if (sl.getBlockEntity(target) instanceof ForgingBlockEntities.ForgeHearthBlockEntity hbe) {
                         hbe.consumeFuelTicks(BELLOWS_FUEL_DRAIN_TICKS / 2);
                         hbe.boostWorkpieceTemp(120);
+                        hbe.triggerBellowsSurge(80);
                     }
                     sl.playSound(null, pos, SoundEvents.BREEZE_IDLE_AIR, SoundSource.BLOCKS, 0.55F, 1.25F);
                     sl.sendParticles(ParticleTypes.FLAME, target.getX() + 0.5D, target.getY() + 0.92D, target.getZ() + 0.5D, 10, 0.2D, 0.12D, 0.2D, 0.04D);
@@ -574,6 +576,7 @@ public final class WorkshopBlocks {
                     fs.foldingCount()
             );
             blade.set(EarthCoreComponents.FORGING_STATE.get(), honed);
+            ForgingWeaponAttributes.applyWeaponAttributes(blade);
             gbe.syncToClient();
             playFx(sl, pos, SoundEvents.GRINDSTONE_USE, ParticleTypes.CRIT, 0.95F + pass * 0.1F);
             if (finished) {

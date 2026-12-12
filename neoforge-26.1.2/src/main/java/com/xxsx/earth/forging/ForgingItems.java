@@ -112,6 +112,7 @@ public final class ForgingItems {
                             fs.alloyPermille(), fs.temperatureK(), fs.spineStrikes(), Math.min(8, fs.edgeStrikes() + 1), fs.tipStrikes(),
                             fs.quenched(), fs.quenchMedium(), fs.quenchSpiritPpm(), fs.tempered(), fs.temperCycles(),
                             Math.max(0, fs.structuralStress() - 25), fs.foldingCount()));
+                    ForgingWeaponAttributes.applyWeaponAttributes(target);
                     honed = true;
                 }
                 if (repaired || honed) {
@@ -226,6 +227,164 @@ public final class ForgingItems {
                 if (!player.getAbilities().instabuild) stack.hurtAndBreak(4, player, hand);
                 player.getCooldowns().addCooldown(stack, 120);
                 player.sendOverlayMessage(Component.translatable("message.earth_forging.warpick_shatter", targets.size()));
+            }
+            return InteractionResult.SUCCESS;
+        }
+    }
+
+    public static final class ForgedBattleaxeItem extends Item {
+        public ForgedBattleaxeItem(Properties properties) { super(properties); }
+        @Override
+        public Component getName(ItemStack stack) {
+            ForgingState fs = stack.get(EarthCoreComponents.FORGING_STATE.get());
+            if (fs == null) return super.getName(stack);
+            ForgingMetallurgy.AlloyClass cls = ForgingMetallurgy.classify(fs);
+            return Component.translatable("item.earth_forging.dynamic_battleaxe", Component.translatable(cls.translationKey()));
+        }
+
+        @Override
+        public InteractionResult use(Level level, Player player, InteractionHand hand) {
+            if (!player.isShiftKeyDown()) return InteractionResult.PASS;
+            ItemStack stack = player.getItemInHand(hand);
+            if (!level.isClientSide() && level instanceof ServerLevel sl) {
+                ForgingState fs = stack.get(EarthCoreComponents.FORGING_STATE.get());
+                ForgingMetallurgy.CombatProfile profile = ForgingMetallurgy.evaluateCombatProfile(fs);
+                float baseDmg = 8.5F * profile.damageMultiplier() + profile.arcanePulseDamage();
+                String medium = fs != null && fs.quenched() ? fs.quenchMedium() : "none";
+                Vec3 look = player.getLookAngle().normalize();
+                Vec3 center = player.position().add(look.scale(2.4D));
+                AABB box = new AABB(center.x - 2.4, center.y - 1.2, center.z - 2.4, center.x + 2.4, center.y + 2.2, center.z + 2.4);
+                List<LivingEntity> targets = sl.getEntitiesOfClass(LivingEntity.class, box, e -> isHostileTarget(e, player));
+                for (LivingEntity e : targets) {
+                    if (e instanceof Player tp && tp.isBlocking()) {
+                        ItemStack shield = tp.getUseItem();
+                        if (!shield.isEmpty()) {
+                            tp.getCooldowns().addCooldown(shield, 100);
+                        }
+                        tp.stopUsingItem();
+                    }
+                    float dmg = ("holy_water".equals(medium) && e.is(EntityTypeTags.UNDEAD)) ? baseDmg * 1.25F : baseDmg;
+                    ForgingWorldRuntime.IN_WEAPON_SKILL.set(Boolean.TRUE);
+                    try {
+                        e.hurtServer(sl, level.damageSources().playerAttack(player), dmg);
+                    } finally {
+                        ForgingWorldRuntime.IN_WEAPON_SKILL.set(Boolean.FALSE);
+                    }
+                    Vec3 kb = e.position().subtract(player.position()).normalize();
+                    e.push(kb.x * 0.9D, 0.3D, kb.z * 0.9D);
+                    e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 60, 1));
+                    if ("lava".equals(medium)) e.igniteForSeconds(3.5F);
+                }
+                sl.sendParticles(ParticleTypes.CRIT, center.x, center.y + 0.9D, center.z, 22, 1.3D, 0.4D, 1.3D, 0.14D);
+                sl.sendParticles(ParticleTypes.SWEEP_ATTACK, center.x, center.y + 1.0D, center.z, 3, 0.6D, 0.2D, 0.6D, 0.0D);
+                sl.playSound(null, player.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.85F, 0.72F);
+                if (!player.getAbilities().instabuild) stack.hurtAndBreak(4, player, hand);
+                player.getCooldowns().addCooldown(stack, 130);
+                player.sendOverlayMessage(Component.translatable("message.earth_forging.battleaxe_cleave", targets.size()));
+            }
+            return InteractionResult.SUCCESS;
+        }
+    }
+
+    public static final class ForgedDaggerItem extends Item {
+        public ForgedDaggerItem(Properties properties) { super(properties); }
+        @Override
+        public Component getName(ItemStack stack) {
+            ForgingState fs = stack.get(EarthCoreComponents.FORGING_STATE.get());
+            if (fs == null) return super.getName(stack);
+            ForgingMetallurgy.AlloyClass cls = ForgingMetallurgy.classify(fs);
+            return Component.translatable("item.earth_forging.dynamic_dagger", Component.translatable(cls.translationKey()));
+        }
+
+        @Override
+        public InteractionResult use(Level level, Player player, InteractionHand hand) {
+            if (!player.isShiftKeyDown()) return InteractionResult.PASS;
+            ItemStack stack = player.getItemInHand(hand);
+            if (!level.isClientSide() && level instanceof ServerLevel sl) {
+                ForgingState fs = stack.get(EarthCoreComponents.FORGING_STATE.get());
+                ForgingMetallurgy.CombatProfile profile = ForgingMetallurgy.evaluateCombatProfile(fs);
+                float baseDmg = 5.5F * profile.damageMultiplier() + profile.arcanePulseDamage();
+                String medium = fs != null && fs.quenched() ? fs.quenchMedium() : "none";
+                Vec3 look = player.getLookAngle();
+                Vec3 dash = new Vec3(look.x, 0.0D, look.z).normalize();
+                if (dash.lengthSqr() > 0.01D) {
+                    player.push(dash.x * 0.95D, 0.22D, dash.z * 0.95D);
+                    player.hurtMarked = true;
+                }
+                Vec3 mid = player.position().add(look.normalize().scale(2.2D));
+                AABB box = new AABB(mid.x - 1.9, mid.y - 1.0, mid.z - 1.9, mid.x + 1.9, mid.y + 2.0, mid.z + 1.9);
+                List<LivingEntity> targets = sl.getEntitiesOfClass(LivingEntity.class, box, e -> isHostileTarget(e, player));
+                for (LivingEntity e : targets) {
+                    float dmg = ("holy_water".equals(medium) && e.is(EntityTypeTags.UNDEAD)) ? baseDmg * 1.25F : baseDmg;
+                    ForgingWorldRuntime.IN_WEAPON_SKILL.set(Boolean.TRUE);
+                    try {
+                        e.hurtServer(sl, level.damageSources().playerAttack(player), dmg);
+                    } finally {
+                        ForgingWorldRuntime.IN_WEAPON_SKILL.set(Boolean.FALSE);
+                    }
+                    if ("lava".equals(medium)) e.igniteForSeconds(2.5F);
+                    else if ("spirit_spring".equals(medium) || "liquid_aether".equals(medium) || "resonant_flux".equals(medium)) {
+                        e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 70, 1));
+                    }
+                }
+                player.addEffect(new MobEffectInstance(MobEffects.SPEED, 50, 1));
+                sl.sendParticles(ParticleTypes.CRIT, mid.x, mid.y + 0.9D, mid.z, 16, 0.9D, 0.35D, 0.9D, 0.12D);
+                sl.playSound(null, player.blockPosition(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 1.0F, 1.45F);
+                if (!player.getAbilities().instabuild) stack.hurtAndBreak(2, player, hand);
+                player.getCooldowns().addCooldown(stack, 70);
+                player.sendOverlayMessage(Component.translatable("message.earth_forging.dagger_lunge", targets.size()));
+            }
+            return InteractionResult.SUCCESS;
+        }
+    }
+
+    public static final class ForgedSpearItem extends Item {
+        public ForgedSpearItem(Properties properties) { super(properties); }
+        @Override
+        public Component getName(ItemStack stack) {
+            ForgingState fs = stack.get(EarthCoreComponents.FORGING_STATE.get());
+            if (fs == null) return super.getName(stack);
+            ForgingMetallurgy.AlloyClass cls = ForgingMetallurgy.classify(fs);
+            return Component.translatable("item.earth_forging.dynamic_spear", Component.translatable(cls.translationKey()));
+        }
+
+        @Override
+        public InteractionResult use(Level level, Player player, InteractionHand hand) {
+            if (!player.isShiftKeyDown()) return InteractionResult.PASS;
+            ItemStack stack = player.getItemInHand(hand);
+            if (!level.isClientSide() && level instanceof ServerLevel sl) {
+                ForgingState fs = stack.get(EarthCoreComponents.FORGING_STATE.get());
+                ForgingMetallurgy.CombatProfile profile = ForgingMetallurgy.evaluateCombatProfile(fs);
+                float baseDmg = 6.8F * profile.damageMultiplier() + profile.arcanePulseDamage();
+                String medium = fs != null && fs.quenched() ? fs.quenchMedium() : "none";
+                Vec3 look = player.getLookAngle().normalize();
+                java.util.Set<Integer> hitIds = new java.util.HashSet<>();
+                int hits = 0;
+                for (double dist = 1.4D; dist <= 5.2D; dist += 1.25D) {
+                    Vec3 p = player.getEyePosition().add(look.scale(dist));
+                    sl.sendParticles(ParticleTypes.CRIT, p.x, p.y - 0.15D, p.z, 3, 0.15D, 0.15D, 0.15D, 0.04D);
+                    AABB box = new AABB(p.x - 1.0, p.y - 1.1, p.z - 1.0, p.x + 1.0, p.y + 1.1, p.z + 1.0);
+                    for (LivingEntity e : sl.getEntitiesOfClass(LivingEntity.class, box, en -> isHostileTarget(en, player))) {
+                        if (!hitIds.add(e.getId())) continue;
+                        hits++;
+                        float dmg = ("holy_water".equals(medium) && e.is(EntityTypeTags.UNDEAD)) ? baseDmg * 1.25F : baseDmg;
+                        ForgingWorldRuntime.IN_WEAPON_SKILL.set(Boolean.TRUE);
+                        try {
+                            e.hurtServer(sl, level.damageSources().playerAttack(player), dmg);
+                        } finally {
+                            ForgingWorldRuntime.IN_WEAPON_SKILL.set(Boolean.FALSE);
+                        }
+                        e.push(look.x * 0.55D, 0.18D, look.z * 0.55D);
+                        if ("lava".equals(medium)) e.igniteForSeconds(3.0F);
+                        else if ("spirit_spring".equals(medium) || "liquid_aether".equals(medium) || "resonant_flux".equals(medium)) {
+                            e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 80, 0));
+                        }
+                    }
+                }
+                sl.playSound(null, player.blockPosition(), SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.PLAYERS, 1.0F, 1.25F);
+                if (!player.getAbilities().instabuild) stack.hurtAndBreak(3, player, hand);
+                player.getCooldowns().addCooldown(stack, 95);
+                player.sendOverlayMessage(Component.translatable("message.earth_forging.spear_thrust", hits));
             }
             return InteractionResult.SUCCESS;
         }

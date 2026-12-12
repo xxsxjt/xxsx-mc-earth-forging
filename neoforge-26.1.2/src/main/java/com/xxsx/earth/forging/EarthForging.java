@@ -28,7 +28,7 @@ import org.slf4j.LoggerFactory;
 @Mod(EarthForging.MODID)
 public final class EarthForging {
     public static final String MODID = "earth_forging";
-    public static final String VERSION = "0.9.2";
+    public static final String VERSION = "0.9.5";
     public static final Logger LOGGER = LoggerFactory.getLogger(MODID);
 
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MODID);
@@ -115,6 +115,15 @@ public final class EarthForging {
     public static final DeferredItem<Item> DAMASCUS_WAR_PICK =
             ITEMS.registerItem("damascus_war_pick", ForgingItems.DamascusWarPickItem::new,
                     props -> props.pickaxe(ToolMaterial.DIAMOND, 2.0F, -2.6F).durability(1850));
+    public static final DeferredItem<Item> FORGED_BATTLEAXE =
+            ITEMS.registerItem("forged_battleaxe", ForgingItems.ForgedBattleaxeItem::new,
+                    props -> props.axe(ToolMaterial.DIAMOND, 5.5F, -3.0F).durability(1950));
+    public static final DeferredItem<Item> FORGED_DAGGER =
+            ITEMS.registerItem("forged_dagger", ForgingItems.ForgedDaggerItem::new,
+                    props -> props.sword(ToolMaterial.DIAMOND, 1.5F, -1.4F).durability(1450));
+    public static final DeferredItem<Item> FORGED_SPEAR =
+            ITEMS.registerItem("forged_spear", ForgingItems.ForgedSpearItem::new,
+                    props -> props.sword(ToolMaterial.DIAMOND, 3.0F, -2.4F).durability(1750));
 
     public static final DeferredItem<ForgingItems.MasterworkPommelItem> MASTERWORK_POMMEL =
             ITEMS.registerItem("masterwork_pommel", ForgingItems.MasterworkPommelItem::new,
@@ -141,6 +150,9 @@ public final class EarthForging {
                         output.accept(MASTERWORK_POMMEL.get());
                         output.accept(DAMASCUS_LONGSWORD.get());
                         output.accept(DAMASCUS_WAR_PICK.get());
+                        output.accept(FORGED_BATTLEAXE.get());
+                        output.accept(FORGED_DAGGER.get());
+                        output.accept(FORGED_SPEAR.get());
                     })
                     .build()
     );

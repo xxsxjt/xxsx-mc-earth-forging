@@ -5,6 +5,9 @@
     "earth_forging:damascus_war_pick",
     "earth_forging:forging_hammer",
     "earth_forging:smithing_tongs",
-    "earth_forging:whetstone"
+    "earth_forging:whetstone",
+    "earth_forging:forged_battleaxe",
+    "earth_forging:forged_dagger",
+    "earth_forging:forged_spear"
   ]
 }

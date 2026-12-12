@@ -98,8 +98,41 @@ public final class ForgingJeiPlugin implements IModPlugin {
                         "jei.earth_forging.step.forge_war_pick.detail"
                 ),
                 new ForgingStepRecipe(
+                        "forged_battleaxe",
+                        List.of(new ItemStack(EarthForging.ALLOY_BILLET.get()), new ItemStack(EarthForging.DAMASCUS_BILLET.get())),
+                        List.of(new ItemStack(EarthForging.FORGING_HAMMER.get())),
+                        new ItemStack(EarthForging.SMITHING_ANVIL_STATION_ITEM.get()),
+                        new ItemStack(EarthForging.FORGED_BATTLEAXE.get()),
+                        "jei.earth_forging.step.forge_battleaxe.title",
+                        "jei.earth_forging.step.forge_battleaxe.detail"
+                ),
+                new ForgingStepRecipe(
+                        "forged_dagger",
+                        List.of(new ItemStack(EarthForging.ALLOY_BILLET.get()), new ItemStack(EarthForging.DAMASCUS_BILLET.get())),
+                        List.of(new ItemStack(EarthForging.FORGING_HAMMER.get())),
+                        new ItemStack(EarthForging.SMITHING_ANVIL_STATION_ITEM.get()),
+                        new ItemStack(EarthForging.FORGED_DAGGER.get()),
+                        "jei.earth_forging.step.forge_dagger.title",
+                        "jei.earth_forging.step.forge_dagger.detail"
+                ),
+                new ForgingStepRecipe(
+                        "forged_spear",
+                        List.of(new ItemStack(EarthForging.ALLOY_BILLET.get()), new ItemStack(EarthForging.DAMASCUS_BILLET.get())),
+                        List.of(new ItemStack(EarthForging.FORGING_HAMMER.get())),
+                        new ItemStack(EarthForging.SMITHING_ANVIL_STATION_ITEM.get()),
+                        new ItemStack(EarthForging.FORGED_SPEAR.get()),
+                        "jei.earth_forging.step.forge_spear.title",
+                        "jei.earth_forging.step.forge_spear.detail"
+                ),
+                new ForgingStepRecipe(
                         "quench_immersion",
-                        List.of(new ItemStack(EarthForging.DAMASCUS_LONGSWORD.get()), new ItemStack(EarthForging.DAMASCUS_WAR_PICK.get())),
+                        List.of(
+                                new ItemStack(EarthForging.DAMASCUS_LONGSWORD.get()),
+                                new ItemStack(EarthForging.DAMASCUS_WAR_PICK.get()),
+                                new ItemStack(EarthForging.FORGED_BATTLEAXE.get()),
+                                new ItemStack(EarthForging.FORGED_DAGGER.get()),
+                                new ItemStack(EarthForging.FORGED_SPEAR.get())
+                        ),
                         List.of(new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.LAVA_BUCKET), new ItemStack(Items.HONEY_BOTTLE), new ItemStack(Items.KELP), new ItemStack(Items.GLOWSTONE_DUST), new ItemStack(Items.AMETHYST_SHARD), new ItemStack(Items.QUARTZ)),
                         new ItemStack(EarthForging.QUENCH_TROUGH_ITEM.get()),
                         new ItemStack(EarthForging.DAMASCUS_LONGSWORD.get()),

@@ -38,6 +38,8 @@ public final class ForgeHearthScreen extends AbstractContainerScreen<ForgeHearth
 
     private Button smeltButton;
     private Button temperButton;
+    private Button guideButton;
+    private boolean showCheatSheet = false;
 
     public ForgeHearthScreen(ForgeHearthMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title, 176, 222);
@@ -61,6 +63,19 @@ public final class ForgeHearthScreen extends AbstractContainerScreen<ForgeHearth
                         .bounds(this.leftPos + 12, this.topPos + 99, 76, 15)
                         .tooltip(Tooltip.create(Component.translatable("gui.earth_forging.hearth.temper_mode.tip",
                                 ForgingBlockEntities.ForgeHearthBlockEntity.TEMPER_CAP_K)))
+                        .build()
+        );
+
+        this.guideButton = this.addRenderableWidget(
+                Button.builder(Component.translatable("gui.earth_forging.hearth.guide_btn"),
+                                btn -> {
+                                    this.showCheatSheet = !this.showCheatSheet;
+                                    btn.setMessage(Component.translatable(this.showCheatSheet
+                                            ? "gui.earth_forging.hearth.guide_btn_close"
+                                            : "gui.earth_forging.hearth.guide_btn"));
+                                })
+                        .bounds(this.leftPos + 154, this.topPos + 4, 16, 13)
+                        .tooltip(Tooltip.create(Component.translatable("gui.earth_forging.hearth.guide_btn.tip")))
                         .build()
         );
     }
@@ -217,9 +232,12 @@ public final class ForgeHearthScreen extends AbstractContainerScreen<ForgeHearth
                 ? Component.translatable("gui.earth_forging.hearth.heat_readout", heat, hearthK)
                 : Component.translatable("gui.earth_forging.hearth.heat_cold");
         g.text(this.font, heatText, 12, 75, heat >= 3 ? 0xFFA8201A : (heat >= 2 ? 0xFF9C5B00 : 0xFF404040), false);
-        Component fuelText = Component.translatable("gui.earth_forging.hearth.fuel_sec", this.menu.fuelSeconds());
-        int fuelW = this.font.width(fuelText);
-        g.text(this.font, fuelText, 164 - fuelW, 75, 0xFF404040, false);
+        int bellowsSec = this.menu.bellowsSeconds();
+        Component rightStatus = bellowsSec > 0
+                ? Component.translatable("gui.earth_forging.hearth.bellows_sec", bellowsSec)
+                : Component.translatable("gui.earth_forging.hearth.fuel_sec", this.menu.fuelSeconds());
+        int rightW = this.font.width(rightStatus);
+        g.text(this.font, rightStatus, 164 - rightW, 75, bellowsSec > 0 ? 0xFF007799 : 0xFF404040, false);
 
         // Workpiece Temperature badge right of Temper button (x=92, y=103)
         ItemStack primary = this.menu.getPrimary();
@@ -246,6 +264,10 @@ public final class ForgeHearthScreen extends AbstractContainerScreen<ForgeHearth
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         super.extractRenderState(g, mouseX, mouseY, delta);
+        if (this.showCheatSheet) {
+            renderMetallurgyCheatSheet(g);
+            return;
+        }
 
         // Hover tooltip over Temperature Gauge
         int tbX = this.leftPos + 12;
@@ -321,6 +343,55 @@ public final class ForgeHearthScreen extends AbstractContainerScreen<ForgeHearth
             return new GuidanceBanner(0xFF2D6A35, Component.translatable("gui.earth_forging.hearth.guide_ready_anvil"));
         }
         return new GuidanceBanner(0xFF5A4524, Component.translatable("gui.earth_forging.hearth.guide_heating", cls.sweetMinK()));
+    }
+
+    private void renderMetallurgyCheatSheet(GuiGraphicsExtractor g) {
+        int px = this.leftPos + this.imageWidth + 4;
+        int panelW = 164;
+        if (px + panelW > this.width - 4) {
+            px = Math.max(4, this.leftPos - panelW - 4);
+        }
+        int py = this.topPos + 2;
+        int panelH = 178;
+        g.fill(px - 1, py - 1, px + panelW + 1, py + panelH + 1, 0xFF8B6F47);
+        g.fill(px, py, px + panelW, py + panelH, 0xEE181A1E);
+        g.fill(px, py, px + panelW, py + 14, 0xFF2B2218);
+
+        int ty = py + 3;
+        g.text(this.font, Component.translatable("gui.earth_forging.hearth.sheet.title"), px + 5, ty, 0xFFFFD866, false);
+        ty += 15;
+        g.text(this.font, Component.translatable("gui.earth_forging.hearth.sheet.alloys"), px + 5, ty, 0xFF9BE7FF, false);
+        ty += 11;
+        String[] alloyKeys = {
+                "gui.earth_forging.hearth.sheet.a1",
+                "gui.earth_forging.hearth.sheet.a2",
+                "gui.earth_forging.hearth.sheet.a3",
+                "gui.earth_forging.hearth.sheet.a4",
+                "gui.earth_forging.hearth.sheet.a5",
+                "gui.earth_forging.hearth.sheet.a6"
+        };
+        for (String k : alloyKeys) {
+            String s = this.font.plainSubstrByWidth(Component.translatable(k).getString(), panelW - 10);
+            g.text(this.font, s, px + 5, ty, 0xFFE6E6E6, false);
+            ty += 10;
+        }
+        ty += 4;
+        g.text(this.font, Component.translatable("gui.earth_forging.hearth.sheet.quench"), px + 5, ty, 0xFF7CE8A0, false);
+        ty += 11;
+        String[] quenchKeys = {
+                "gui.earth_forging.hearth.sheet.q1",
+                "gui.earth_forging.hearth.sheet.q2",
+                "gui.earth_forging.hearth.sheet.q3",
+                "gui.earth_forging.hearth.sheet.q4"
+        };
+        for (String k : quenchKeys) {
+            String s = this.font.plainSubstrByWidth(Component.translatable(k).getString(), panelW - 10);
+            g.text(this.font, s, px + 5, ty, 0xFFE6E6E6, false);
+            ty += 10;
+        }
+        ty += 4;
+        String tip = this.font.plainSubstrByWidth(Component.translatable("gui.earth_forging.hearth.sheet.bellows").getString(), panelW - 10);
+        g.text(this.font, tip, px + 5, ty, 0xFFFFC15E, false);
     }
 
     private static int mapRange(int value, int min, int max, int width) {

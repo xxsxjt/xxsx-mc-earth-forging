@@ -25,7 +25,7 @@ class ForgingCraftQualityTest {
         assertTrue(Files.isDirectory(itemDir));
         try (var stream = Files.list(itemDir)) {
             var pngs = stream.filter(p -> p.toString().endsWith(".png")).toList();
-            assertEquals(14, pngs.size(), "Must have all 14 hand-crafted item & split-layer textures");
+            assertEquals(20, pngs.size(), "Must have all 20 hand-crafted item & split-layer textures");
             for (Path p : pngs) {
                 BufferedImage img = ImageIO.read(p.toFile());
                 assertNotNull(img);
@@ -300,10 +300,10 @@ class ForgingCraftQualityTest {
             assertTrue(estimateMcFontWidth(enRendered) <= 36, "EN action button overflow: " + key + " -> " + enRendered);
             assertTrue(estimateMcFontWidth(zhRendered) <= 36, "ZH action button overflow: " + key + " -> " + zhRendered);
         }
-        for (String plan : List.of("fold_alloy", "forge_longsword", "forge_war_pick", "reforge_weapon", "rivet_pommel")) {
+        for (String plan : List.of("fold_alloy", "forge_longsword", "forge_war_pick", "forge_battleaxe", "forge_dagger", "forge_spear", "reforge_weapon", "rivet_pommel")) {
             String key = "gui.earth_forging.plan." + plan + ".short";
-            assertTrue(estimateMcFontWidth(en.get(key).getAsString()) <= 30, "EN plan tab overflow: " + key + " -> " + en.get(key).getAsString());
-            assertTrue(estimateMcFontWidth(zh.get(key).getAsString()) <= 30, "ZH plan tab overflow: " + key + " -> " + zh.get(key).getAsString());
+            assertTrue(estimateMcFontWidth(en.get(key).getAsString()) <= 24, "EN plan tab overflow: " + key + " -> " + en.get(key).getAsString());
+            assertTrue(estimateMcFontWidth(zh.get(key).getAsString()) <= 24, "ZH plan tab overflow: " + key + " -> " + zh.get(key).getAsString());
         }
         for (String fin : List.of("gui.earth_forging.finish", "gui.earth_forging.finish_good", "gui.earth_forging.finish_perfect")) {
             assertTrue(estimateMcFontWidth(en.get(fin).getAsString()) <= 40, "EN finish button overflow: " + fin + " -> " + en.get(fin).getAsString());
@@ -362,5 +362,64 @@ class ForgingCraftQualityTest {
         String hm = Files.readString(javaRoot.resolve("ForgeHearthMenu.java"));
         assertTrue(hm.contains("insertOneIntoCrucible") && hm.contains("needFuelFirst"),
                 "ForgeHearthMenu shift-click must fuel first and load 1 crucible charge per click");
+    }
+
+    @Test
+    void v095ThreeNewWeaponsDynamicTargetsAttributesAndBellowsGuards() throws Exception {
+        // 1. All 8 ForgePlans x all dynamic target offsets [-10..+10] (clamped [20..80]) must be BFS-solvable to PERFECT
+        assertEquals(8, AnvilMinigameEngine.ForgePlan.values().length, "Must expose 8 forge plans");
+        for (AnvilMinigameEngine.ForgePlan plan : AnvilMinigameEngine.ForgePlan.values()) {
+            for (int off = -10; off <= 10; off++) {
+                int target = Math.max(20, Math.min(80, plan.targetCenter() + off));
+                var seq = AnvilMinigameEngine.findPerfectSequence(plan, AnvilMinigameEngine.INITIAL_CURSOR, target);
+                assertFalse(seq.isEmpty(), "Unsolvable plan " + plan.id() + " at dynamic target " + target);
+                AnvilMinigameEngine.SessionState st = AnvilMinigameEngine.SessionState.fresh(plan);
+                for (var act : seq) {
+                    st = st.pushMove(st.cursor() + act.delta(), act);
+                }
+                assertEquals(AnvilMinigameEngine.FinishQuality.PERFECT,
+                        AnvilMinigameEngine.evaluateFinish(st, target),
+                        "Sequence must reach PERFECT for " + plan.id() + " @ " + target);
+            }
+        }
+
+        // 2. Dynamic target center varies across workpieces and stays within [20..80]
+        Set<Integer> distinctCenters = new HashSet<>();
+        for (int folds = 0; folds < 12; folds++) {
+            ForgingState fs = new ForgingState(Map.of("fe", 980 - folds * 5, "c", 20 + folds * 5),
+                    1200, 0, 0, 0, false, "none", 0, false, 0, 10, folds);
+            int c = AnvilMinigameEngine.computeDynamicTargetCenter(AnvilMinigameEngine.ForgePlan.FORGE_LONGSWORD, fs);
+            assertTrue(c >= 20 && c <= 80, "Dynamic target out of bounds: " + c);
+            distinctCenters.add(c);
+        }
+        assertTrue(distinctCenters.size() >= 4, "Dynamic target center should vary across alloys/folds");
+
+        // 3. ForgingWeaponAttributes damage/speed scaling & Spear +1.25 reach
+        ForgingState unquenched = new ForgingState(Map.of("fe", 988, "c", 12), 1100, 2, 3, 2, false, "none", 0, false, 0, 45, 2);
+        ForgingState masterwork = new ForgingState(Map.of("fe", 982, "c", 18), 320, 6, 8, 5, true, "oil", 0, true, 2, 5, 6);
+        for (ForgingWeaponAttributes.WeaponArchetype arch : ForgingWeaponAttributes.WeaponArchetype.values()) {
+            double dUnq = ForgingWeaponAttributes.computeScaledDamage(arch, unquenched);
+            double dMst = ForgingWeaponAttributes.computeScaledDamage(arch, masterwork);
+            assertTrue(dMst > dUnq + 1.5D, "Masterwork must deal significantly higher attribute damage than unquenched for " + arch);
+            double sUnq = ForgingWeaponAttributes.computeScaledSpeed(arch, unquenched);
+            double sMst = ForgingWeaponAttributes.computeScaledSpeed(arch, masterwork);
+            assertTrue(sMst > sUnq, "Masterwork tempered blade must swing faster for " + arch);
+        }
+        assertEquals(1.25D, ForgingWeaponAttributes.WeaponArchetype.SPEAR.bonusReach(), 0.001D);
+        assertEquals(0.0D, ForgingWeaponAttributes.WeaponArchetype.LONGSWORD.bonusReach(), 0.001D);
+
+        // 4. All 3 new forged weapons are hearth-heatable and have complete item/model JSONs
+        Path res = Path.of("src/main/resources");
+        for (String wid : List.of("forged_battleaxe", "forged_dagger", "forged_spear")) {
+            assertTrue(ForgingDisciplineMath.isHearthHeatable("earth_forging:" + wid, false, false, true));
+            assertTrue(Files.exists(res.resolve("assets/earth_forging/items/" + wid + ".json")));
+            assertTrue(Files.exists(res.resolve("assets/earth_forging/models/item/" + wid + ".json")));
+        }
+
+        // 5. Source guards for Bellows surge, ForgeHearth [?] cheat sheet, and non-double-dip attribute sync
+        Path javaRoot = Path.of("src/main/java/com/xxsx/earth/forging");
+        assertTrue(Files.readString(javaRoot.resolve("ForgingBlockEntities.java")).contains("triggerBellowsSurge"));
+        assertTrue(Files.readString(javaRoot.resolve("client/ForgeHearthScreen.java")).contains("renderMetallurgyCheatSheet"));
+        assertTrue(Files.readString(javaRoot.resolve("ForgingWorldRuntime.java")).contains("hasSyncedForgedAttributes"));
     }
 }

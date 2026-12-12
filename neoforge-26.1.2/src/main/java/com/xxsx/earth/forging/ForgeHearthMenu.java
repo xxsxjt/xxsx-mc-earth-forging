@@ -26,7 +26,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class ForgeHearthMenu extends AbstractContainerMenu {
 
-    public static final int DATA_COUNT = 9;
+    public static final int DATA_COUNT = 10;
     public static final int IDX_HEAT_LEVEL = 0;
     public static final int IDX_FUEL_SEC = 1;
     public static final int IDX_SMELT_PERCENT = 2;
@@ -36,6 +36,7 @@ public final class ForgeHearthMenu extends AbstractContainerMenu {
     public static final int IDX_PREVIEW_ALLOY = 6;
     public static final int IDX_NEEDS_WHITE_HEAT = 7;
     public static final int IDX_CHARGE_COUNT = 8;
+    public static final int IDX_BELLOWS_SEC = 9;
 
     public static final int BTN_START_SMELT = 0;
     public static final int BTN_TOGGLE_TEMPER = 1;
@@ -128,6 +129,7 @@ public final class ForgeHearthMenu extends AbstractContainerMenu {
     public boolean isTemperMode() { return data.get(IDX_TEMPER_MODE) > 0; }
     public boolean needsWhiteHeat() { return data.get(IDX_NEEDS_WHITE_HEAT) > 0; }
     public int chargeCount() { return data.get(IDX_CHARGE_COUNT); }
+    public int bellowsSeconds() { return data.get(IDX_BELLOWS_SEC); }
 
     public ForgingMetallurgy.AlloyClass previewAlloyClass() {
         ForgingMetallurgy.AlloyClass[] vals = ForgingMetallurgy.AlloyClass.values();

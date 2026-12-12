@@ -54,6 +54,9 @@ public final class AnvilMinigameEngine {
         FOLD_ALLOY("fold_alloy", 55, 5, true, HammerAction.HEAVY_HIT, HammerAction.BEND),
         FORGE_LONGSWORD("forge_longsword", 72, 4, true, HammerAction.DRAW, HammerAction.LIGHT_HIT),
         FORGE_WAR_PICK("forge_war_pick", 64, 4, true, HammerAction.UPSET, HammerAction.BEND),
+        FORGE_BATTLEAXE("forge_battleaxe", 42, 4, true, HammerAction.HEAVY_HIT, HammerAction.UPSET),
+        FORGE_DAGGER("forge_dagger", 68, 4, true, HammerAction.DRAW, HammerAction.MEDIUM_HIT),
+        FORGE_SPEAR("forge_spear", 60, 4, true, HammerAction.BEND, HammerAction.DRAW),
         REFORGE_WEAPON("reforge_weapon", 58, 5, true, HammerAction.HEAVY_HIT, HammerAction.LIGHT_HIT),
         RIVET_POMMEL("rivet_pommel", 50, 6, false, HammerAction.UPSET, HammerAction.LIGHT_HIT);
 
@@ -199,12 +202,34 @@ public final class AnvilMinigameEngine {
     /**
      * Evaluates whether the current cursor position and closing technique sequence satisfy the active plan.
      */
+    /**
+     * Computes a deterministic per-workpiece dynamic target center (base +/- 10, clamped [20..80])
+     * from the alloy composition, fold count, and temper cycles so smithing rewards reading the gauge
+     * rather than memorizing one static click macro.
+     */
+    public static int computeDynamicTargetCenter(ForgePlan plan, ForgingState state) {
+        if (plan == null) return 50;
+        if (state == null) return plan.targetCenter();
+        int hash = plan.ordinal() * 31 + state.foldingCount() * 17 + state.temperCycles() * 13;
+        for (var e : state.alloyPermille().entrySet()) {
+            hash = hash * 37 + e.getKey().hashCode() * 7 + (e.getValue() == null ? 0 : e.getValue());
+        }
+        int offset = Math.floorMod(hash, 21) - 10; // [-10..+10]
+        return Math.max(20, Math.min(80, plan.targetCenter() + offset));
+    }
+
     public static FinishQuality evaluateFinish(SessionState session) {
+        if (session == null) return FinishQuality.NOT_READY;
+        return evaluateFinish(session, session.plan().targetCenter());
+    }
+
+    public static FinishQuality evaluateFinish(SessionState session, int targetCenter) {
         if (session == null || session.strikeCount() < 2) {
             return FinishQuality.NOT_READY;
         }
         ForgePlan plan = session.plan();
-        int dist = Math.abs(session.cursor() - plan.targetCenter());
+        int clampedTarget = Math.max(20, Math.min(80, targetCenter));
+        int dist = Math.abs(session.cursor() - clampedTarget);
         boolean inWindow = dist <= plan.tolerance();
         if (!inWindow) {
             return FinishQuality.NOT_READY;
@@ -227,6 +252,11 @@ public final class AnvilMinigameEngine {
      * Helper to verify plan reachability in tests (BFS shortest move sequence).
      */
     public static List<HammerAction> findPerfectSequence(ForgePlan plan, int startCursor) {
+        return findPerfectSequence(plan, startCursor, plan.targetCenter());
+    }
+
+    public static List<HammerAction> findPerfectSequence(ForgePlan plan, int startCursor, int targetCenter) {
+        int clampedTarget = Math.max(20, Math.min(80, targetCenter));
         record Node(int cursor, int prev, int last, List<HammerAction> path) {}
         java.util.ArrayDeque<Node> q = new java.util.ArrayDeque<>();
         boolean[][][] visited = new boolean[101][7][7];
@@ -235,7 +265,7 @@ public final class AnvilMinigameEngine {
         while (!q.isEmpty()) {
             Node cur = q.poll();
             if (cur.path().size() >= 2
-                    && Math.abs(cur.cursor() - plan.targetCenter()) <= Math.max(2, plan.tolerance() - 2)
+                    && Math.abs(cur.cursor() - clampedTarget) <= Math.max(2, plan.tolerance() - 2)
                     && cur.last() == plan.lastRule().ordinal()
                     && cur.prev() == plan.secondLastRule().ordinal()) {
                 return cur.path();

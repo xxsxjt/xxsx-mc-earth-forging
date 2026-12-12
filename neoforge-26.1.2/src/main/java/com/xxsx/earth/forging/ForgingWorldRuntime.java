@@ -108,15 +108,44 @@ public final class ForgingWorldRuntime {
         }
         boolean isDamascusSword = weapon.is(EarthForging.DAMASCUS_LONGSWORD.get());
         boolean isDamascusPick = weapon.is(EarthForging.DAMASCUS_WAR_PICK.get());
+        boolean isBattleaxe = weapon.is(EarthForging.FORGED_BATTLEAXE.get());
+        boolean isDagger = weapon.is(EarthForging.FORGED_DAGGER.get());
+        boolean isForgedWeapon = ForgingWeaponAttributes.isForgedWeapon(weapon);
         ForgingState fs = weapon.get(EarthCoreComponents.FORGING_STATE.get());
-        if (!isDamascusSword && !isDamascusPick && (fs == null || !fs.quenched())) {
+        if (!isForgedWeapon && (fs == null || !fs.quenched())) {
             return;
         }
         ForgingMetallurgy.CombatProfile profile = ForgingMetallurgy.evaluateCombatProfile(fs);
-        float mult = (isDamascusSword || isDamascusPick)
-                ? profile.damageMultiplier()
+        // Synced forged weapons already bake profile.damageMultiplier() into ATTACK_DAMAGE attributes!
+        float mult = isForgedWeapon
+                ? (ForgingWeaponAttributes.hasSyncedForgedAttributes(weapon) ? 1.0F : profile.damageMultiplier())
                 : Math.max(1.0F, Math.min(1.28F, profile.damageMultiplier()));
         LivingEntity victim = event.getEntity();
+        // Forged Battleaxe shatters blocking player shields on melee hit
+        if (isBattleaxe && victim instanceof Player blockingVictim && blockingVictim.isBlocking()) {
+            ItemStack shield = blockingVictim.getUseItem();
+            if (!shield.isEmpty()) {
+                blockingVictim.getCooldowns().addCooldown(shield, 100);
+            }
+            blockingVictim.stopUsingItem();
+            if (attacker instanceof ServerPlayer sp) {
+                sp.sendOverlayMessage(Component.translatable("message.earth_forging.shield_shattered"));
+            }
+        }
+        // Forged Dagger +35% backstab or falling air-crit bonus
+        if (isDagger) {
+            boolean airCrit = attacker.fallDistance > 0.0F && !attacker.onGround();
+            var atkLook = attacker.getLookAngle();
+            var vicLook = victim.getLookAngle();
+            double horizDot = atkLook.x * vicLook.x + atkLook.z * vicLook.z;
+            boolean backstab = horizDot > 0.45D;
+            if (airCrit || backstab) {
+                mult += 0.35F;
+                if (victim.level() instanceof ServerLevel sl) {
+                    sl.sendParticles(ParticleTypes.CRIT, victim.getX(), victim.getY() + 1.1, victim.getZ(), 10, 0.25, 0.3, 0.25, 0.12);
+                }
+            }
+        }
         // Tip strikes + War Pick geometry deliver real armor piercing against armored enemies
         int armor = victim.getArmorValue();
         if (armor > 0 && fs != null && fs.quenched()) {
@@ -471,10 +500,12 @@ public final class ForgingWorldRuntime {
     private static void applyForgingState(Player player, InteractionHand hand, ItemStack held, ForgingState next) {
         if (held.getCount() <= 1) {
             held.set(EarthCoreComponents.FORGING_STATE.get(), next);
+            ForgingWeaponAttributes.applyWeaponAttributes(held);
             return;
         }
         ItemStack single = held.copyWithCount(1);
         single.set(EarthCoreComponents.FORGING_STATE.get(), next);
+        ForgingWeaponAttributes.applyWeaponAttributes(single);
         held.shrink(1);
         if (!player.getInventory().add(single)) {
             player.drop(single, false);

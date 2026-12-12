@@ -47,14 +47,16 @@ public final class SmithingAnvilScreen extends AbstractContainerScreen<SmithingA
         super.init();
         AnvilMinigameEngine.ForgePlan[] plans = AnvilMinigameEngine.ForgePlan.values();
         int planX = this.leftPos + 36;
-        int planY = this.topPos + 33;
+        int planY = this.topPos + 31;
         for (int i = 0; i < plans.length; i++) {
             final int idx = i;
             AnvilMinigameEngine.ForgePlan p = plans[i];
+            int col = i % 4;
+            int row = i / 4;
             this.planButtons[i] = this.addRenderableWidget(
                     Button.builder(Component.translatable(p.translationKey() + ".short"),
                                     btn -> sendButton(SmithingAnvilMenu.BTN_PLAN_BASE + idx))
-                            .bounds(planX + i * 21, planY, 21, 14)
+                            .bounds(planX + col * 26, planY + row * 13, 26, 12)
                             .tooltip(Tooltip.create(Component.translatable(p.translationKey())))
                             .build()
             );
@@ -155,11 +157,11 @@ public final class SmithingAnvilScreen extends AbstractContainerScreen<SmithingA
         };
         g.fill(x + 8, y + 17, x + 168, y + 28, bannerBg);
 
-        // 1. Alloy-specific Temperature Bar (x=37..139, y=51..58)
+        // 1. Alloy-specific Temperature Bar (x=37..139, y=58..63)
         int tempBarX = x + 37;
-        int tempBarY = y + 51;
+        int tempBarY = y + 58;
         int tempBarW = 102;
-        int tempBarH = 7;
+        int tempBarH = 5;
         g.fill(tempBarX, tempBarY, tempBarX + tempBarW, tempBarY + tempBarH, 0xFF2B2B2B);
         int sweetX0 = tempBarX + mapRange(cls.sweetMinK(), 293, 1750, tempBarW);
         int sweetX1 = tempBarX + mapRange(cls.sweetMaxK(), 293, 1750, tempBarW);
@@ -180,11 +182,14 @@ public final class SmithingAnvilScreen extends AbstractContainerScreen<SmithingA
         g.fill(barX - 1, barY - 1, barX + barW + 1, barY + barH + 1, 0xFF373737);
         g.fill(barX, barY, barX + barW, barY + barH, 0xFF1E1E1E);
 
-        int winX0 = barX + (plan.targetMin() * barW) / 100;
-        int winX1 = barX + (plan.targetMax() * barW) / 100;
+        int dynCenter = this.menu.targetCenter();
+        int dynMin = Math.max(0, dynCenter - plan.tolerance());
+        int dynMax = Math.min(100, dynCenter + plan.tolerance());
+        int winX0 = barX + (dynMin * barW) / 100;
+        int winX1 = barX + (dynMax * barW) / 100;
         g.fill(winX0, barY + 1, Math.max(winX0 + 3, winX1), barY + barH - 1, 0xFF3FA34D);
 
-        int centerX = barX + (plan.targetCenter() * barW) / 100;
+        int centerX = barX + (dynCenter * barW) / 100;
         g.fill(centerX, barY, centerX + 1, barY + barH, 0xFFD9FF8C);
 
         int cur = Math.max(0, Math.min(100, this.menu.cursor()));
@@ -223,8 +228,8 @@ public final class SmithingAnvilScreen extends AbstractContainerScreen<SmithingA
         Component alloyComp = wp.isEmpty()
                 ? Component.translatable("gui.earth_forging.empty_anvil")
                 : Component.translatable(cls.translationKey());
-        g.text(this.font, this.font.plainSubstrByWidth(alloyComp.getString(), 102), 37, 61, 0xFF3F3F3F, false);
-        g.text(this.font, tempStr, 142, 51, cls.isSweetSpot(this.menu.tempK()) ? 0xFF9C5B00 : 0xFF404040, false);
+        g.text(this.font, this.font.plainSubstrByWidth(alloyComp.getString(), 102), 37, 64, 0xFF3F3F3F, false);
+        g.text(this.font, tempStr, 142, 58, cls.isSweetSpot(this.menu.tempK()) ? 0xFF9C5B00 : 0xFF404040, false);
 
         // Closing Rule badges (y=88)
         boolean match1 = this.menu.lastMove1() == plan.secondLastRule().ordinal();
@@ -285,8 +290,8 @@ public final class SmithingAnvilScreen extends AbstractContainerScreen<SmithingA
 
         // Hover tooltip over temperature bar showing exact alloy sweet spot & formula
         int tbX = this.leftPos + 37;
-        int tbY = this.topPos + 51;
-        if (mouseX >= tbX && mouseX <= tbX + 102 && mouseY >= tbY && mouseY <= tbY + 14) {
+        int tbY = this.topPos + 58;
+        if (mouseX >= tbX && mouseX <= tbX + 102 && mouseY >= tbY && mouseY <= tbY + 13) {
             ForgingMetallurgy.AlloyClass cls = this.menu.alloyClass();
             List<Component> lines = new ArrayList<>();
             lines.add(Component.translatable("tooltip.earth_forging.alloy_phase",

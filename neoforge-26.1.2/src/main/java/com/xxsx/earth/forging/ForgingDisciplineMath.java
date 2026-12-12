@@ -74,7 +74,10 @@ public final class ForgingDisciplineMath {
             if (norm.equals("earth_forging:alloy_billet")
                     || norm.equals("earth_forging:damascus_billet")
                     || norm.equals("earth_forging:damascus_longsword")
-                    || norm.equals("earth_forging:damascus_war_pick")) {
+                    || norm.equals("earth_forging:damascus_war_pick")
+                    || norm.equals("earth_forging:forged_battleaxe")
+                    || norm.equals("earth_forging:forged_dagger")
+                    || norm.equals("earth_forging:forged_spear")) {
                 return true;
             }
         }
