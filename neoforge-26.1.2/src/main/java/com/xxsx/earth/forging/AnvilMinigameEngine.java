@@ -211,9 +211,16 @@ public final class AnvilMinigameEngine {
         if (plan == null) return 50;
         if (state == null) return plan.targetCenter();
         int hash = plan.ordinal() * 31 + state.foldingCount() * 17 + state.temperCycles() * 13;
-        for (var e : state.alloyPermille().entrySet()) {
-            hash = hash * 37 + e.getKey().hashCode() * 7 + (e.getValue() == null ? 0 : e.getValue());
+        var entries = new java.util.ArrayList<>(state.alloyPermille().entrySet());
+        entries.sort(java.util.Map.Entry.comparingByKey());
+        for (var e : entries) {
+            hash = hash * 31 + (e.getKey() == null ? 0 : e.getKey().hashCode()) * 7 + (e.getValue() == null ? 0 : e.getValue());
         }
+        // Finalize with Murmur3/splitmix-style avalanche so hash is deterministic across JVM map orderings
+        // and free of linear modulo-21 resonance.
+        hash ^= (hash >>> 16);
+        hash *= 0x45d9f3b;
+        hash ^= (hash >>> 16);
         int offset = Math.floorMod(hash, 21) - 10; // [-10..+10]
         return Math.max(20, Math.min(80, plan.targetCenter() + offset));
     }
