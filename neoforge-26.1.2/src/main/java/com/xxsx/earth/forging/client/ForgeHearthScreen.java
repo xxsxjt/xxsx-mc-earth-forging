@@ -74,7 +74,7 @@ public final class ForgeHearthScreen extends AbstractContainerScreen<ForgeHearth
                                             ? "gui.earth_forging.hearth.guide_btn_close"
                                             : "gui.earth_forging.hearth.guide_btn"));
                                 })
-                        .bounds(this.leftPos + 154, this.topPos + 4, 16, 13)
+                        .bounds(this.leftPos + 154, this.topPos + 2, 16, 16)
                         .tooltip(Tooltip.create(Component.translatable("gui.earth_forging.hearth.guide_btn.tip")))
                         .build()
         );

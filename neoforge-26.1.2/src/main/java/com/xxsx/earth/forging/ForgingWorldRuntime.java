@@ -7,6 +7,7 @@ import com.xxsx.earth.core.forging.ForgingCraftEngine;
 import com.xxsx.earth.core.forging.StrikeZone;
 import com.xxsx.earth.core.forging.ForgingState;
 import com.xxsx.earth.core.matter.ItemSubstanceRegistry;
+import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -247,13 +248,16 @@ public final class ForgingWorldRuntime {
                         ).withStyle(ChatFormatting.GOLD), true);
                     } else if (wasQuenched && !next.quenched()) {
                         sp.sendSystemMessage(Component.translatable(
-                                "msg.earth_core.forge.overheated",
+                                "msg.earth_core.forge.annealed",
                                 next.temperatureK()
                         ).withStyle(ChatFormatting.RED), true);
                     } else {
+                        Component band = Component.translatable(next.isHotForForging()
+                                ? "msg.earth_core.forge.temp_forge_ready"
+                                : "msg.earth_core.forge.temp_warming");
                         sp.sendSystemMessage(Component.translatable(
                                 "msg.earth_core.forge.heated",
-                                next.temperatureK()
+                                next.temperatureK(), band
                         ).withStyle(next.isHotForForging() ? ChatFormatting.RED : ChatFormatting.GOLD), true);
                     }
                 }
@@ -453,13 +457,12 @@ public final class ForgingWorldRuntime {
             if (outcome.nextState().quenchSpiritPpm() > 0) {
                 sp.sendSystemMessage(Component.translatable(
                         "msg.earth_core.forge.quenched_spirit",
-                        mediumName,
-                        String.format("%.1f%%", outcome.nextState().quenchSpiritPpm() / 10_000.0D),
+                        String.format(Locale.ROOT, "%.1f", outcome.nextState().quenchSpiritPpm() / 10_000.0D),
                         outcome.nextState().structuralStress()
                 ).withStyle(ChatFormatting.AQUA), true);
             } else {
                 sp.sendSystemMessage(Component.translatable(
-                        "msg.earth_core.forge.quenched",
+                        "msg.earth_core.forge.quenched_medium",
                         mediumName,
                         outcome.nextState().structuralStress()
                 ).withStyle(ChatFormatting.YELLOW), true);

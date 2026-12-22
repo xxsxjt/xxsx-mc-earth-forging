@@ -357,5 +357,17 @@
   "jei.earth_forging.step.forge_dagger.title": "4c. Anvil: Forge Dagger",
   "jei.earth_forging.step.forge_dagger.detail": "Select [Dgr] plan on Smithing Anvil to forge a swift backstab Dagger.",
   "jei.earth_forging.step.forge_spear.title": "4d. Anvil: Forge Spear",
-  "jei.earth_forging.step.forge_spear.detail": "Select [Spr] plan on Smithing Anvil to forge a long-reach Spear."
+  "jei.earth_forging.step.forge_spear.detail": "Select [Spr] plan on Smithing Anvil to forge a long-reach Spear.",
+  "gui.earth_forging.anvil.guide_btn.tip": "Toggle [?] Smithing Anvil Forging Guide",
+  "gui.earth_forging.anvil.guide.title": "Smithing Anvil Quick Guide",
+  "gui.earth_forging.anvil.guide.s1": "1. Heat billet in Forge Hearth to sweet spot.",
+  "gui.earth_forging.anvil.guide.s2": "2. Place billet + hammer (optional additive).",
+  "gui.earth_forging.anvil.guide.s3": "3. Pick one of 8 Forging Plans on top.",
+  "gui.earth_forging.anvil.guide.s4": "4. Align green cursor with target marker.",
+  "gui.earth_forging.anvil.guide.s5": "5. Match the Last-2 Closing Rules to lock.",
+  "gui.earth_forging.anvil.guide.s6": "6. Click Finish to shape & gain quality.",
+  "gui.earth_forging.anvil.guide.actions_hdr": "Hammer Moves & Post-Forge:",
+  "gui.earth_forging.anvil.guide.act_left": "Left (-): Draw -15 | Medium -9 | Light -6",
+  "gui.earth_forging.anvil.guide.act_right": "Right (+): Punch +2 | Bend +7 | Upset +13",
+  "gui.earth_forging.anvil.guide.tip_quench": "Quench hot blade, then temper at <=560 K."
 }

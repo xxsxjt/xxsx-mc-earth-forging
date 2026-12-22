@@ -153,7 +153,7 @@
   "tooltip.earth_forging.medium.spirit_spring": "灵泉",
   "tooltip.earth_forging.medium.water": "清水",
   "tooltip.earth_forging.quench_bonus.arcane": "淬火词条：秘法灵液 —— 命中施加灵力缓速",
-  "tooltip.earth_forging.quench_bonus.holy_water": "淬火词条：圣水 —— 对亡灵生物伤害 +22%",
+  "tooltip.earth_forging.quench_bonus.holy_water": "淬火词条：圣水 —— 对亡灵生物伤害 +22%%",
   "tooltip.earth_forging.quench_bonus.lava": "淬火词条：岩浆 —— 命中点燃目标 3 秒",
   "tooltip.earth_forging.quench_trough": "注入清水/岩浆，或向清水投料调制（海带=盐水、蜂蜜/粘液=油、萤石粉=圣水、石英=灵泉、紫水晶=以太）。≥900K 刃具浸入 1 秒淬火，随后回炉 560K 回火除脆。",
   "tooltip.earth_forging.smithing_anvil_station": "空手或持锻造锤右键打开交互锻造界面：自选 5 种方案（叠锻/长剑/战镐/重锻/配重）并用 6 种手法将指针敲入绿色目标区间（潜行空手快速取出）。",
@@ -357,5 +357,17 @@
   "jei.earth_forging.step.forge_dagger.title": "4c. 重型砧台：锻造匕首",
   "jei.earth_forging.step.forge_dagger.detail": "在重型砧台选择【匕首】工序，锻造高速背刺暴击匕首。",
   "jei.earth_forging.step.forge_spear.title": "4d. 重型砧台：锻造长矛",
-  "jei.earth_forging.step.forge_spear.detail": "在重型砧台选择【长矛】工序，锻造 +1.25 距离长矛。"
+  "jei.earth_forging.step.forge_spear.detail": "在重型砧台选择【长矛】工序，锻造 +1.25 距离长矛。",
+  "gui.earth_forging.anvil.guide_btn.tip": "点击展开/收起 [?] 锻砧打铁速查指南",
+  "gui.earth_forging.anvil.guide.title": "锻造台打铁速查指南",
+  "gui.earth_forging.anvil.guide.s1": "1. 在锻造炉将坯料加热至合金甜蜜温区。",
+  "gui.earth_forging.anvil.guide.s2": "2. 放入热坯与锻锤（合金折锻可加辅料）。",
+  "gui.earth_forging.anvil.guide.s3": "3. 在上方选择 8 种锻造图纸方案之一。",
+  "gui.earth_forging.anvil.guide.s4": "4. 用六种锤法将指针推入绿色目标靶心。",
+  "gui.earth_forging.anvil.guide.s5": "5. 满足最后 2 步收口规则即可锁点成型。",
+  "gui.earth_forging.anvil.guide.s6": "6. 点击完成锻造以定型并结算品级词条。",
+  "gui.earth_forging.anvil.guide.actions_hdr": "锤法步长与淬火提示：",
+  "gui.earth_forging.anvil.guide.act_left": "左移(-)：延展-15 | 中锤-9 | 轻敲-6",
+  "gui.earth_forging.anvil.guide.act_right": "右移(+)：冲孔+2 | 弯折+7 | 镦粗+13",
+  "gui.earth_forging.anvil.guide.tip_quench": "趁热淬火锁硬，再入炉 <=560K 回火消应力。"
 }

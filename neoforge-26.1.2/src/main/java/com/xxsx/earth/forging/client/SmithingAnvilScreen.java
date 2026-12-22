@@ -36,6 +36,8 @@ public final class SmithingAnvilScreen extends AbstractContainerScreen<SmithingA
     private final Button[] planButtons = new Button[AnvilMinigameEngine.ForgePlan.values().length];
     private final Button[] actionButtons = new Button[AnvilMinigameEngine.HammerAction.values().length];
     private Button finishButton;
+    private Button guideButton;
+    private boolean showGuidePanel = false;
 
     public SmithingAnvilScreen(SmithingAnvilMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title, 176, 236);
@@ -93,6 +95,19 @@ public final class SmithingAnvilScreen extends AbstractContainerScreen<SmithingA
                 Button.builder(Component.translatable("gui.earth_forging.finish"), btn -> sendButton(SmithingAnvilMenu.BTN_FINISH))
                         .bounds(this.leftPos + 126, this.topPos + 109, 42, 32)
                         .tooltip(Tooltip.create(Component.translatable("gui.earth_forging.finish.tip")))
+                        .build()
+        );
+
+        this.guideButton = this.addRenderableWidget(
+                Button.builder(Component.translatable("gui.earth_forging.hearth.guide_btn"),
+                                btn -> {
+                                    this.showGuidePanel = !this.showGuidePanel;
+                                    btn.setMessage(Component.translatable(this.showGuidePanel
+                                            ? "gui.earth_forging.hearth.guide_btn_close"
+                                            : "gui.earth_forging.hearth.guide_btn"));
+                                })
+                        .bounds(this.leftPos + 154, this.topPos + 2, 16, 16)
+                        .tooltip(Tooltip.create(Component.translatable("gui.earth_forging.anvil.guide_btn.tip")))
                         .build()
         );
     }
@@ -287,6 +302,10 @@ public final class SmithingAnvilScreen extends AbstractContainerScreen<SmithingA
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         super.extractRenderState(g, mouseX, mouseY, delta);
+        if (this.showGuidePanel) {
+            renderAnvilGuidePanel(g);
+            return;
+        }
 
         // Hover tooltip over temperature bar showing exact alloy sweet spot & formula
         int tbX = this.leftPos + 37;
@@ -324,6 +343,48 @@ public final class SmithingAnvilScreen extends AbstractContainerScreen<SmithingA
                         List.of(Component.translatable("gui.earth_forging.anvil.slot_hammer_tip").withStyle(ChatFormatting.YELLOW)),
                         mouseX, mouseY);
             }
+        }
+    }
+
+    private void renderAnvilGuidePanel(GuiGraphicsExtractor g) {
+        int px = this.leftPos + this.imageWidth + 4;
+        int panelW = 164;
+        if (px + panelW > this.width - 4) {
+            px = Math.max(4, this.leftPos - panelW - 4);
+        }
+        int py = this.topPos + 2;
+        int panelH = 162;
+        g.fill(px - 1, py - 1, px + panelW + 1, py + panelH + 1, 0xFF8B6F47);
+        g.fill(px, py, px + panelW, py + panelH, 0xEE181A1E);
+        g.fill(px, py, px + panelW, py + 14, 0xFF2B2218);
+        int ty = py + 3;
+        g.text(this.font, Component.translatable("gui.earth_forging.anvil.guide.title"), px + 5, ty, 0xFFFFD866, false);
+        ty += 16;
+        String[] stepKeys = {
+                "gui.earth_forging.anvil.guide.s1",
+                "gui.earth_forging.anvil.guide.s2",
+                "gui.earth_forging.anvil.guide.s3",
+                "gui.earth_forging.anvil.guide.s4",
+                "gui.earth_forging.anvil.guide.s5",
+                "gui.earth_forging.anvil.guide.s6"
+        };
+        for (String k : stepKeys) {
+            String s = this.font.plainSubstrByWidth(Component.translatable(k).getString(), panelW - 10);
+            g.text(this.font, s, px + 5, ty, 0xFFE6E6E6, false);
+            ty += 12;
+        }
+        ty += 4;
+        g.text(this.font, Component.translatable("gui.earth_forging.anvil.guide.actions_hdr"), px + 5, ty, 0xFF9BE7FF, false);
+        ty += 12;
+        String[] actKeys = {
+                "gui.earth_forging.anvil.guide.act_left",
+                "gui.earth_forging.anvil.guide.act_right",
+                "gui.earth_forging.anvil.guide.tip_quench"
+        };
+        for (String k : actKeys) {
+            String s = this.font.plainSubstrByWidth(Component.translatable(k).getString(), panelW - 10);
+            g.text(this.font, s, px + 5, ty, 0xFF7CE8A0, false);
+            ty += 12;
         }
     }
 
